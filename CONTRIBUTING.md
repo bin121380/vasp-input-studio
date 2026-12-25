@@ -16,7 +16,7 @@ git clone https://github.com/bin121380/vasp-input-studio.git
 cd vasp-input-studio
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-dev.txt
 ```
 
 Optional AiiDA support can be installed with:
@@ -47,7 +47,7 @@ Run the complete local check before opening a pull request:
 ./scripts/check_all.sh
 ```
 
-This compiles the Python sources, checks the browser JavaScript syntax, and runs the unit tests. The JavaScript check requires Node.js on `PATH`.
+This compiles the Python sources, checks the browser JavaScript syntax, and runs all tests with pytest, including the unittest suites. The JavaScript check requires Node.js on `PATH`.
 
 ## Pull requests
 

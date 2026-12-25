@@ -10,6 +10,10 @@ find_python() {
     printf '%s\n' "$preferred"
     return 0
   fi
+  if [[ -x "$ROOT/.venv/Scripts/python.exe" ]]; then
+    printf '%s\n' "$ROOT/.venv/Scripts/python.exe"
+    return 0
+  fi
   if command -v python3 >/dev/null 2>&1; then
     command -v python3
     return 0
@@ -56,7 +60,9 @@ NODE_BIN="$(find_node)" || {
 }
 
 run "$APP_PYTHON" -m compileall app
-run "$NODE_BIN" --check static/app.js
-run "$TEST_PYTHON" -m unittest discover -s tests -v
+for script in static/*.js; do
+  run "$NODE_BIN" --check "$script"
+done
+run "$TEST_PYTHON" -m pytest -q tests
 
 printf '\nAll checks passed.\n'
