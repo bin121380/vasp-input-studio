@@ -9,6 +9,11 @@ class InstallationAuditTests(unittest.TestCase):
     def _item_by_title(audit: dict, title: str) -> dict:
         return next(item for item in audit["items"] if item["title"] == title)
 
+    def test_optional_config_does_not_fail_input_only_install(self) -> None:
+        with patch.object(main, "aiida_backend_enabled", return_value=False):
+            audit = main.installation_audit({"available": False})
+        self.assertEqual(self._item_by_title(audit, "Runtime configuration")["status"], "pass")
+
     def test_daemon_failure_note_includes_aiida_probe_detail(self) -> None:
         with patch.object(main, "aiida_backend_enabled", return_value=True):
             audit = main.installation_audit(

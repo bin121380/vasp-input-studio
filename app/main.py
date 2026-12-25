@@ -36,7 +36,7 @@ from .aiida_submit import (
     supports_aiida_submission,
 )
 from .config import settings
-from .input_generation import generate_input_content
+from .input_generation import generate_input_content, parse_poscar_model
 from .materials import (
     AUTO_REGEN_REASON_CUSTOM_BAND_PATH,
     AUTO_REGEN_REASON_MANUAL_OVERRIDE,
@@ -152,9 +152,9 @@ def installation_audit(backend: dict[str, Any] | None = None) -> dict[str, Any]:
         items.append({"title": title, "status": status, "note": note})
 
     add(
-        "Installer config file",
-        "pass" if env_file.exists() else "fail",
-        f"Runtime config file is present at {env_file}." if env_file.exists() else f"Expected runtime config file is missing: {env_file}",
+        "Runtime configuration",
+        "pass",
+        f"Loaded {env_file}." if env_file.is_file() else "Using defaults and environment variables. A .env.local file is optional.",
     )
 
     run_step = local_legacy_runner_path()
@@ -2016,56 +2016,8 @@ def _project_lineage_payload(new_name: str, mode: str, source_dir: Path | None, 
 
 
 def parse_poscar_text(text: str) -> dict[str, Any]:
-    lines = [line.rstrip() for line in text.splitlines() if line.strip()]
-    if len(lines) < 8:
-        raise ValueError("POSCAR content is incomplete")
-
-    title = lines[0].strip()
-    scale = float(lines[1].split()[0])
-    lattice = []
-    for idx in range(2, 5):
-        lattice.append([float(value) * scale for value in lines[idx].split()[:3]])
-
-    species = lines[5].split()
-    counts = [int(value) for value in lines[6].split()]
-
-    line_idx = 7
-    if lines[line_idx].lower().startswith("s"):
-        line_idx += 1
-
-    coord_mode = lines[line_idx].strip().lower()
-    line_idx += 1
-    total_atoms = sum(counts)
-
-    raw_positions = []
-    for idx in range(total_atoms):
-        raw_positions.append([float(value) for value in lines[line_idx + idx].split()[:3]])
-
-    expanded_species = []
-    for element, count in zip(species, counts):
-        expanded_species.extend([element] * count)
-
-    atoms = []
-    for element, position in zip(expanded_species, raw_positions):
-        if coord_mode.startswith("d"):
-            frac = position
-            cart = [
-                frac[0] * lattice[0][0] + frac[1] * lattice[1][0] + frac[2] * lattice[2][0],
-                frac[0] * lattice[0][1] + frac[1] * lattice[1][1] + frac[2] * lattice[2][1],
-                frac[0] * lattice[0][2] + frac[1] * lattice[1][2] + frac[2] * lattice[2][2],
-            ]
-        else:
-            cart = [value * scale for value in position]
-            frac = None
-        atoms.append({"element": element, "cartesian": cart, "fractional": frac})
-
-    return {
-        "title": title,
-        "lattice": lattice,
-        "species": species,
-        "counts": counts,
-        "atoms": atoms,
-    }
+    model = parse_poscar_model(text)
+    return {key: model[key] for key in ("title", "lattice", "species", "counts", "atoms")}
 
 
 def parse_poscar_file(path: Path) -> dict[str, Any] | None:
@@ -7590,14 +7542,20 @@ def create_project(payload: ProjectCreateRequest) -> dict[str, Any]:
 
     try:
         target_dir.mkdir(parents=True, exist_ok=False)
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail=f"Project already exists: {new_name}") from exc
+    # Only clean up directories this request actually created.
+    try:
         atomic_write_text(target_dir / "POSCAR", poscar_text if poscar_text.endswith("\n") else f"{poscar_text}\n")
         metadata = _project_seed_metadata(creation_mode, new_name, source_dir, payload.material_class)
         write_json(target_dir / "metadata.json", metadata)
         write_system_lineage(target_dir, _project_lineage_payload(new_name, creation_mode, source_dir, structure_source))
         initialize_project_inputs(target_dir, formula=new_name)
         return system_payload(target_dir)
-    except Exception:
+    except Exception as exc:
         shutil.rmtree(target_dir, ignore_errors=True)
+        if isinstance(exc, ValueError):
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         raise
 
 
