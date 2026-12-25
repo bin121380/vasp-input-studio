@@ -1,0 +1,39 @@
+name: Input generation or structure import
+description: Report an unexpected mesh, setting, geometry or file
+title: "[Inputs] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please share only examples you can make public. Never paste POTCAR data, credentials, licensed files or unpublished structures. Use a bundled example if possible.
+  - type: dropdown
+    id: example
+    attributes:
+      label: Which structure reproduces this?
+      options:
+        - SrTiO3
+        - Si
+        - MoS2
+        - Other POSCAR
+        - Other CIF
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and settings
+      description: Include the stage, material class, starting level and any manual changes. For other structures, provide a small public example or a link.
+    validations:
+      required: true
+  - type: textarea
+    id: difference
+    attributes:
+      label: What did you expect and what did you see?
+      description: Include the filename, relevant lines and your reasoning. A link to a reference is welcome.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Studio version or commit, operating system and Python version
+      placeholder: "e.g. commit abc1234, Ubuntu 24.04, Python 3.12, SeeK-path fallback"

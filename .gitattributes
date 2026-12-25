@@ -16,3 +16,5 @@
 *.pdf binary
 *.tar.gz binary
 *.zip binary
+
+docs/preview.html linguist-generated=true

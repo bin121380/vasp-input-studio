@@ -5,23 +5,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ app_name }}</title>
     <link rel="stylesheet" href="/static/styles.css?v={{ asset_version }}">
+    <link rel="stylesheet" href="/static/inspector.css?v={{ asset_version }}">
+    <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
   </head>
-  <body>
+  <body class="starting">
     <div class="shell">
       <aside class="sidebar">
         <div class="brand">
-          <div class="brand-mark">VS</div>
+          <img src="/static/mark.svg" width="38" height="38" alt="">
           <div>
             <h1>{{ app_name }}</h1>
-            <p>Integrated materials cockpit for VASP workflows</p>
+            <p>Local workspace · v{{ app_version }}</p>
           </div>
+          <button id="mobile-projects" class="ghost" type="button" aria-expanded="false">Menu</button>
         </div>
 
-        <div class="page-nav" style="display: none;">
-          <button class="ghost active" data-view-target="workbench">Workbench</button>
-          <button class="ghost" data-view-target="project-lab">Project Lab</button>
+        <div class="sidebar-actions">
+          <button id="add-new-project" type="button">+ New project</button>
+          <button id="show-examples" type="button" class="ghost">Examples</button>
         </div>
 
+        <section class="panel grow">
+          <div class="panel-head">
+            <h2>Projects</h2>
+            <div class="editor-buttons">
+              <button id="refresh-systems" class="ghost">Refresh</button>
+            </div>
+          </div>
+          <div class="systems-toolbar">
+            <input id="systems-search" type="search" placeholder="Search projects" aria-label="Search projects">
+            <label class="systems-toggle">
+              <input id="systems-hide-utility" type="checkbox" checked>
+              <span>Hide test/demo</span>
+            </label>
+          </div>
+          <p id="systems-summary" class="small-label">Loading systems...</p>
+          <div id="systems-list" class="stack list"></div>
+        </section>
         <section class="panel mode-panel">
           <div class="panel-head">
             <h2>Interface Mode</h2>
@@ -34,12 +54,12 @@
           <p id="mode-note" class="small-label">Beginner mode keeps only the basic workflow and hides most technical panels. You still need to review generated inputs before serious runs.</p>
         </section>
 
-        <section class="panel">
-          <h2>Overview</h2>
+        <details class="panel machine-panel">
+          <summary>Workspace &amp; resources</summary>
           <div id="overview" class="stack compact"></div>
-        </section>
+        </details>
 
-        <section class="panel" data-complexity="advanced">
+        <section class="panel backend-panel" data-complexity="advanced">
           <div class="panel-head">
             <h2>Backend</h2>
             <span id="backend-chip" class="chip">unknown</span>
@@ -53,71 +73,67 @@
           <p id="installation-audit-note" class="small-label"></p>
         </section>
 
-        <section class="panel grow">
-          <div class="panel-head">
-            <h2>Systems</h2>
-            <div class="editor-buttons">
-              <button id="add-new-project" class="ghost">+ New Project</button>
-              <button id="refresh-systems" class="ghost">Refresh</button>
-            </div>
-          </div>
-          <div class="systems-toolbar">
-            <input id="systems-search" type="search" placeholder="Search systems" aria-label="Search systems">
-            <label class="systems-toggle">
-              <input id="systems-hide-utility" type="checkbox" checked>
-              <span>Hide test/demo</span>
-            </label>
-          </div>
-          <p id="systems-summary" class="small-label">Loading systems...</p>
-          <div id="systems-list" class="stack list"></div>
-        </section>
       </aside>
 
       <main class="workspace">
-        <header class="workspace-head">
-          <div class="hero-panel">
-            <div class="hero-copy">
-              <p class="eyebrow">Research Cockpit</p>
-              <h2 id="system-title">Select a system</h2>
-              <p id="system-subtitle" class="hero-subtitle">
-                Pick a material from the sidebar to inspect structures, tune inputs, and submit calculations from one place.
-              </p>
-              <div class="hero-actions">
-                <span id="selected-name" class="chip primary">none</span>
-                <span id="workspace-mode-chip" class="chip">Local personal workbench</span>
-              </div>
+        <p class="loading-workspace" role="status">Opening your local workspace…</p>
+        <section id="view-welcome" class="page-view hidden">
+          <div class="welcome-heading">
+            <p class="eyebrow">VASP input preparation</p>
+            <h2>Start with a structure</h2>
+            <p>Open an example or import your own cell. Inspect the atoms, adjust settings and download the inputs without running VASP.</p>
+            <div class="welcome-actions">
+              <button id="welcome-import" type="button">Import POSCAR or CIF</button>
+              <button id="welcome-back" type="button" class="ghost">Back to workspace</button>
             </div>
           </div>
-          <div class="hero-metrics">
-            <div class="hero-metric">
-              <div id="hero-lattice-label" class="metric-label">Lattice a</div>
-              <strong id="hero-lattice">n/a</strong>
-              <div id="hero-lattice-note" class="hero-metric-note"></div>
-            </div>
-            <div class="hero-metric">
-              <div class="metric-label">Density</div>
-              <strong id="hero-density">n/a</strong>
-            </div>
-            <div class="hero-metric">
-              <div class="metric-label">Moment</div>
-              <strong id="hero-moment">n/a</strong>
-            </div>
-            <div class="hero-metric">
-              <div class="metric-label">Workflow</div>
-              <strong id="hero-workflow">0 / 0 done</strong>
-            </div>
+          <div class="example-heading">
+            <h3>Try an example</h3>
+            <p>Each click creates a new local project.</p>
           </div>
-        </header>
+          <div class="example-grid">
+            {% for example in examples %}
+            <button type="button" class="example-card" data-example="{{ example.name }}" data-layer="{{ 'true' if example.material_class == '2d' else 'false' }}">
+              <canvas aria-hidden="true"></canvas>
+              <span class="example-meta">
+                <strong>{{ example.label }}</strong>
+                <span>{{ example.description }}</span>
+                <span class="example-open">Open example <span aria-hidden="true">→</span></span>
+              </span>
+            </button>
+            {% endfor %}
+          </div>
+          <p id="example-status" role="status">These idealized cells use starting settings. Check convergence before research use.</p>
+          <script id="example-cells" type="application/json">{{ cells | tojson }}</script>
+        </section>
 
-        <section id="view-workbench" class="page-view">
-          <div class="workflow-strip panel">
-            <div class="panel-head">
-              <div class="panel-title-group">
-                <h2>Workflow Navigator</h2>
-                <p>Follow the calculation order and open one stage at a time.</p>
-              </div>
-              <span id="workflow-chip" class="chip primary">overview</span>
+        <section id="view-workbench" class="page-view hidden">
+          <header class="workspace-head">
+            <div class="hero-copy">
+              <p class="eyebrow" id="workspace-mode-chip">Local project</p>
+              <h2 id="system-title" tabindex="-1">Select a project</h2>
+              <p id="system-subtitle" class="hero-subtitle"></p>
             </div>
+            <div class="hero-metrics">
+              <div class="hero-metric">
+                <div id="hero-lattice-label" class="metric-label">Lattice a</div>
+                <strong id="hero-lattice"></strong>
+              </div>
+              <div class="hero-metric">
+                <div class="metric-label">SCF mesh</div>
+                <strong id="hero-mesh"></strong>
+              </div>
+              <div class="hero-metric">
+                <div class="metric-label">ENCUT</div>
+                <strong id="hero-cutoff"></strong>
+              </div>
+              <div class="hero-metric">
+                <div class="metric-label">Steps done</div>
+                <strong id="hero-workflow"></strong>
+              </div>
+            </div>
+          </header>
+          <div class="workflow-strip">
             <div id="workflow-tabs" class="workflow-tabs" role="tablist" aria-label="Workflow stages">
               <button type="button" role="tab" aria-selected="true" class="workflow-tab active" data-flow-target="overview">Overview</button>
               <button type="button" role="tab" aria-selected="false" class="workflow-tab" data-flow-target="setup">Setup</button>
@@ -131,49 +147,6 @@
               <button type="button" role="tab" aria-selected="false" class="workflow-tab" data-flow-target="phonon">Phonon</button>
             </div>
           </div>
-
-          <div id="beginner-guide-panel" class="panel" data-complexity="beginner-only">
-            <div class="panel-head">
-              <div class="panel-title-group">
-                <h2>Guided Start</h2>
-                <p>Use this as an exploratory starting path if you do not want to edit VASP files directly.</p>
-              </div>
-              <span class="chip primary">exploratory path</span>
-            </div>
-            <div class="beginner-grid">
-              <div class="metric">
-                <div class="metric-label">What should I do now?</div>
-                <div id="beginner-next-title" class="metric-value">Create or select a project</div>
-                <div id="beginner-next-note" class="small-label">Start from Project Lab if you have a new CIF or POSCAR.</div>
-              </div>
-              <div class="metric">
-                <div class="metric-label">Current starting settings</div>
-                <div id="beginner-defaults" class="metric-value">No project selected yet</div>
-                <div class="small-label">These are plain-language starting values, not guaranteed production settings. Review Setup and the generated input bundle before submitting.</div>
-              </div>
-              <div class="metric">
-                <div class="metric-label">One-click action</div>
-                <div class="editor-buttons">
-                  <button id="beginner-open-project" type="button" class="ghost">Open Project Lab</button>
-                  <button id="beginner-open-setup" type="button" class="ghost">Open Setup</button>
-                  <button id="beginner-run-next" type="button">Check and Run Next Step</button>
-                </div>
-                <p id="beginner-action-status" class="small-label">No action requested yet.</p>
-              </div>
-            </div>
-          </div>
-
-          <article id="installation-banner-panel" class="panel installation-banner" data-flow-panels="overview,setup">
-            <div class="panel-head">
-              <div class="panel-title-group">
-                <h2 id="installation-banner-title">Installation Check</h2>
-                <p id="installation-banner-summary">Checking runtime integrations for this installation.</p>
-              </div>
-              <span id="installation-banner-chip" class="chip audit-review">review</span>
-            </div>
-            <div id="installation-banner-items" class="stack compact"></div>
-            <p id="installation-banner-note" class="small-label">Open Backend for the full environment breakdown.</p>
-          </article>
 
           <section class="grid">
             <article class="panel full-span" data-flow-panels="relax,scf,dos,converge,band,elastic,charge,phonon">
@@ -200,22 +173,37 @@
               </div>
             </article>
 
-            <article class="panel wide" data-flow-panels="overview,setup,relax,elastic,phonon">
+            {% include "inspector.html" %}
+
+            <div id="beginner-guide-panel" class="panel full-span" data-complexity="beginner-only" data-flow-panels="overview">
               <div class="panel-head">
                 <div class="panel-title-group">
-                  <h2>3D Structure</h2>
-                  <p>Inspect the current POSCAR cell and atom layout.</p>
-                </div>
-                <span class="chip">orbit viewer</span>
-              </div>
-              <div class="structure-frame">
-                <canvas id="structure-canvas" class="structure-canvas"></canvas>
-                <div class="canvas-overlay">
-                  <span class="small-label">Drag to rotate, wheel to zoom, compare symmetry before submission.</span>
-                  <span class="chip primary">lattice + atoms</span>
+                  <h2>Guided Start</h2>
+                  <p>Check your inputs and configure a runner before launching a calculation.</p>
                 </div>
               </div>
-            </article>
+              <div class="beginner-grid">
+                <div class="metric">
+                  <div class="metric-label">What should I do now?</div>
+                  <div id="beginner-next-title" class="metric-value">Create or select a project</div>
+                  <div id="beginner-next-note" class="small-label">Start from Project Lab if you have a new CIF or POSCAR.</div>
+                </div>
+                <div class="metric">
+                  <div class="metric-label">Current starting settings</div>
+                  <div id="beginner-defaults" class="metric-value">No project selected yet</div>
+                  <div class="small-label">These are plain-language starting values, not guaranteed production settings. Review Setup and the generated input bundle before submitting.</div>
+                </div>
+                <div class="metric">
+                  <div class="metric-label">Next actions</div>
+                  <div class="editor-buttons">
+                    <button id="beginner-open-project" type="button" class="ghost">Open Project Lab</button>
+                    <button id="beginner-open-setup" type="button" class="ghost">Open Setup</button>
+                    <button id="beginner-run-next" type="button">Check and Run Next Step</button>
+                  </div>
+                  <p id="beginner-action-status" class="small-label">No action requested yet.</p>
+                </div>
+              </div>
+            </div>
 
             <article class="panel" data-flow-panels="overview,relax,scf,dos,converge,band,elastic,charge,phonon">
               <div class="panel-head">
@@ -380,16 +368,16 @@
               <div id="submit-warnings" class="submit-warning-box hidden"></div>
             </article>
 
-            <article class="panel wide setup-primary" data-flow-panels="setup">
+            <article class="panel full-span setup-primary" data-flow-panels="setup">
               <div class="panel-head">
                 <div class="panel-title-group">
                   <h2>Material Parameters</h2>
-                  <p>Define the material-level knobs once, then let the platform regenerate derived inputs.</p>
+                  <p>Save changes to regenerate the input files for this project.</p>
                 </div>
                 <span id="material-form-chip" class="chip">idle</span>
               </div>
               <p class="small-label full setup-guide" data-complexity="beginner-only">
-                Setup is where you check the material type, k-mesh, spin option, and MAGMOM. If you are unsure, review the visible fields and click `Save Parameters`.
+                Check the material type, k-point meshes, spin and MAGMOM before choosing Save Parameters.
               </p>
               <div id="structure-advice" class="advice-box hidden"></div>
               <div class="tier-block">
@@ -520,7 +508,7 @@
               <p id="material-form-status" class="small-label">Select a system to load its material parameters.</p>
             </article>
 
-            <article id="input-review-panel" class="panel wide" data-flow-panels="setup">
+            <article id="input-review-panel" class="panel full-span" data-flow-panels="setup">
               <div class="panel-head">
                 <div class="panel-title-group">
                   <h2>Generated Input Check</h2>
@@ -719,18 +707,30 @@
                 <pre id="job-log" class="viewer"></pre>
               </div>
             </article>
+            <article id="installation-banner-panel" class="panel full-span installation-banner" data-flow-panels="overview,setup">
+              <div class="panel-head">
+                <div class="panel-title-group">
+                  <h2 id="installation-banner-title">Installation Check</h2>
+                  <p id="installation-banner-summary">Checking runtime integrations for this installation.</p>
+                </div>
+                <span id="installation-banner-chip" class="chip audit-review">review</span>
+              </div>
+              <div id="installation-banner-items" class="stack compact"></div>
+              <p id="installation-banner-note" class="small-label">Open Backend for the full environment breakdown.</p>
+            </article>
+
           </section>
         </section>
 
         <section id="view-project-lab" class="page-view hidden">
           <section class="grid">
-            <article class="panel">
+            <article class="panel full-span project-wizard-panel">
               <div class="panel-head">
                 <div class="panel-title-group">
-                  <h2>Create / Import Project</h2>
-                  <p>Clone an existing system and optionally replace the structure.</p>
+                  <h2>New project</h2>
+                  <p>Import a POSCAR or CIF, paste structure text, or reuse settings from an existing project.</p>
                 </div>
-                <button id="back-to-workbench" class="ghost">Return to Workbench</button>
+                <button id="back-to-workbench" class="ghost">Back</button>
               </div>
               <div class="wizard-strip" id="project-wizard">
                 <div id="wizard-step-1" class="wizard-step active">1. Name and type</div>
@@ -751,11 +751,11 @@
                     <option value="molecule">Molecule / cluster</option>
                   </select>
                 </label>
-                <div class="full advanced-project-template">
+                <div class="advanced-project-template">
                   <details id="project-template-advanced">
-                    <summary>Expert: template source project</summary>
+                    <summary>Reuse project settings</summary>
                     <p class="small-label">
-                      This only provides a project skeleton. It is not your actual material choice.
+                      Choose a project to copy its settings and optionally replace its structure.
                     </p>
                     <label>
                       <span>Template Source Project</span>
@@ -770,27 +770,31 @@
                     <option value="cif">CIF</option>
                   </select>
                 </label>
-                <input id="new-project-file" type="file" accept=".cif,.vasp,.poscar,.txt,.cell" hidden>
-                <div id="new-project-dropzone" class="dropzone full">
-                  <strong>Drop a CIF or POSCAR file here</strong>
-                  <p>Or choose a local file, detect the format, and load it into the project wizard.</p>
+                <input id="new-project-file" type="file" hidden>
+                <div id="new-project-dropzone" class="dropzone">
+                  <strong>Drop a CIF or POSCAR here</strong>
                   <div class="editor-buttons">
-                    <button id="new-project-browse" type="button" class="ghost">Choose File</button>
-                    <button id="new-project-clear" type="button" class="ghost">Clear Imported Structure</button>
+                    <button id="new-project-browse" type="button" class="ghost">Choose file</button>
+                    <button id="new-project-clear" type="button" class="ghost">Clear</button>
                   </div>
+                  <p id="new-project-structure-hint" role="status">Files stay on this workspace.</p>
                 </div>
-                <p id="new-project-structure-hint" class="small-label full">No imported structure loaded yet. Import or paste a POSCAR/CIF for a new project, or choose an existing system to fork its settings.</p>
-                <label class="full">
-                  <span>Imported Structure</span>
-                  <textarea id="new-project-poscar" rows="14" placeholder="Paste POSCAR or CIF text here to replace the template structure."></textarea>
+                <label class="paste-structure">
+                  <span>Structure text</span>
+                  <textarea id="new-project-poscar" rows="6" spellcheck="false" placeholder="Paste a POSCAR or CIF here, or review the file you chose."></textarea>
                 </label>
-                <button id="create-project">Create Project</button>
               </div>
-              <p class="small-label" id="create-project-status">Create a new project from your structure. The material type sets initial defaults and can still be changed later in Setup.</p>
-              <div class="project-danger-row">
-                <button id="delete-project" type="button" class="ghost danger" disabled>Delete Selected Project</button>
-                <p class="small-label" id="delete-project-status">Select a project to enable deletion. Running projects cannot be deleted.</p>
+              <div class="create-row">
+                <button id="create-project" type="button">Create project</button>
+                <p class="small-label" role="status" id="create-project-status">The material type sets initial defaults. You can change them later in Setup.</p>
               </div>
+              <details class="project-management">
+                <summary>Manage selected project</summary>
+                <div class="project-danger-row">
+                  <button id="delete-project" type="button" class="ghost danger" disabled>Delete Selected Project</button>
+                  <p class="small-label" id="delete-project-status">Select a project to enable deletion. Running projects cannot be deleted.</p>
+                </div>
+              </details>
             </article>
 
             <article class="panel" data-complexity="advanced">
@@ -898,6 +902,8 @@
       </main>
     </div>
 
+    <script src="/static/crystal.js?v={{ asset_version }}"></script>
+    <script src="/static/inspector.js?v={{ asset_version }}"></script>
     <script src="/static/app.js?v={{ asset_version }}"></script>
   </body>
   </html>

@@ -1,0 +1,39 @@
+name: Installation or application bug
+description: Report a problem in the viewer, installer, export or runner
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For sensitive reports use the private channel in [SECURITY.md](https://github.com/bin121380/vasp-input-studio/blob/main/SECURITY.md). Please remove private paths, licensed files and credentials from screenshots and logs.
+  - type: input
+    id: environment
+    attributes:
+      label: Platform, app version or commit, browser and Python version
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where did this happen?
+      options:
+        - Standalone demo
+        - Local app or installation
+        - Local runner
+        - AiiDA or remote submission
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we reproduce it?
+      description: Use one of the bundled examples when possible.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: Include the shortest relevant error message or screenshot.
+    validations:
+      required: true

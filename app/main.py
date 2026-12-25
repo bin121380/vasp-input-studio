@@ -17,7 +17,7 @@ from typing import Any
 
 import psutil
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, field_validator
@@ -35,8 +35,10 @@ from .aiida_submit import (
     submit_aiida_submission,
     supports_aiida_submission,
 )
+from .bundles import BUNDLE_FILES, input_bundle
 from .config import settings
-from .input_generation import generate_input_content
+from .examples import EXAMPLES, Example
+from .input_generation import generate_input_content, parse_poscar_model
 from .materials import (
     AUTO_REGEN_REASON_CUSTOM_BAND_PATH,
     AUTO_REGEN_REASON_MANUAL_OVERRIDE,
@@ -101,12 +103,11 @@ ensure_workspace_runner_assets()
 app = FastAPI(title=settings.app_name)
 app.mount("/static", StaticFiles(directory=str(Path(__file__).resolve().parents[1] / "static")), name="static")
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
-ASSET_VERSION = str(
-    max(
-        (Path(__file__).resolve().parents[1] / "static" / "app.js").stat().st_mtime_ns,
-        (Path(__file__).resolve().parents[1] / "static" / "styles.css").stat().st_mtime_ns,
-    )
-)
+ASSET_VERSION = str(max(
+    path.stat().st_mtime_ns
+    for path in (Path(__file__).resolve().parents[1] / "static").iterdir()
+    if path.is_file()
+))
 
 
 def local_legacy_runner_path() -> Path:
@@ -152,9 +153,9 @@ def installation_audit(backend: dict[str, Any] | None = None) -> dict[str, Any]:
         items.append({"title": title, "status": status, "note": note})
 
     add(
-        "Installer config file",
-        "pass" if env_file.exists() else "fail",
-        f"Runtime config file is present at {env_file}." if env_file.exists() else f"Expected runtime config file is missing: {env_file}",
+        "Runtime configuration",
+        "pass",
+        f"Loaded {env_file}." if env_file.is_file() else "Using defaults and environment variables. A .env.local file is optional.",
     )
 
     run_step = local_legacy_runner_path()
@@ -499,14 +500,17 @@ def _safe_ui_relative_path(relative_path: str) -> str | None:
     return normalized
 
 
-def _resolved_path_within_root(path: Path, root: Path) -> Path | None:
+def _resolved_path_within_root(path: Path, root: Path, *, preserve_root: bool = False) -> Path | None:
     try:
         resolved_path = path.resolve()
         resolved_root = root.resolve()
-        resolved_path.relative_to(resolved_root)
+        relative = resolved_path.relative_to(resolved_root)
     except (OSError, ValueError):
         return None
-    return resolved_path
+    # Keep project members relative to the supplied root even when resolve()
+    # expands a Windows short path (or the workspace itself is a symlink).
+    # Only the validated, canonical suffix is appended.
+    return root / relative if preserve_root else resolved_path
 
 
 def _job_result_preview_path_allowed(relative_path: str) -> bool:
@@ -1276,7 +1280,7 @@ def _job_attempt_dir(job: dict[str, Any]) -> Path | None:
         attempt_path = Path(raw)
         if not attempt_path.is_absolute():
             attempt_path = system_dir / raw
-        return _resolved_path_within_root(attempt_path, system_dir)
+        return _resolved_path_within_root(attempt_path, system_dir, preserve_root=True)
 
     default_path = _local_attempt_dir_for_job(system_dir, step, job_id)
     if default_path.exists():
@@ -2016,56 +2020,8 @@ def _project_lineage_payload(new_name: str, mode: str, source_dir: Path | None, 
 
 
 def parse_poscar_text(text: str) -> dict[str, Any]:
-    lines = [line.rstrip() for line in text.splitlines() if line.strip()]
-    if len(lines) < 8:
-        raise ValueError("POSCAR content is incomplete")
-
-    title = lines[0].strip()
-    scale = float(lines[1].split()[0])
-    lattice = []
-    for idx in range(2, 5):
-        lattice.append([float(value) * scale for value in lines[idx].split()[:3]])
-
-    species = lines[5].split()
-    counts = [int(value) for value in lines[6].split()]
-
-    line_idx = 7
-    if lines[line_idx].lower().startswith("s"):
-        line_idx += 1
-
-    coord_mode = lines[line_idx].strip().lower()
-    line_idx += 1
-    total_atoms = sum(counts)
-
-    raw_positions = []
-    for idx in range(total_atoms):
-        raw_positions.append([float(value) for value in lines[line_idx + idx].split()[:3]])
-
-    expanded_species = []
-    for element, count in zip(species, counts):
-        expanded_species.extend([element] * count)
-
-    atoms = []
-    for element, position in zip(expanded_species, raw_positions):
-        if coord_mode.startswith("d"):
-            frac = position
-            cart = [
-                frac[0] * lattice[0][0] + frac[1] * lattice[1][0] + frac[2] * lattice[2][0],
-                frac[0] * lattice[0][1] + frac[1] * lattice[1][1] + frac[2] * lattice[2][1],
-                frac[0] * lattice[0][2] + frac[1] * lattice[1][2] + frac[2] * lattice[2][2],
-            ]
-        else:
-            cart = [value * scale for value in position]
-            frac = None
-        atoms.append({"element": element, "cartesian": cart, "fractional": frac})
-
-    return {
-        "title": title,
-        "lattice": lattice,
-        "species": species,
-        "counts": counts,
-        "atoms": atoms,
-    }
+    model = parse_poscar_model(text)
+    return {key: model[key] for key in ("title", "lattice", "species", "counts", "atoms")}
 
 
 def parse_poscar_file(path: Path) -> dict[str, Any] | None:
@@ -2234,26 +2190,9 @@ def system_summary(system_dir: Path) -> dict[str, Any]:
 
 
 def input_review_entries(system_dir: Path) -> list[dict[str, Any]]:
-    ordered_paths = [
-        "POSCAR",
-        "INCAR.relax",
-        "INCAR.scf",
-        "INCAR.dos",
-        "INCAR.converge",
-        "INCAR.band",
-        "INCAR.elastic",
-        "INCAR.charge",
-        "INCAR.phonon",
-        "KPOINTS.relax",
-        "KPOINTS.scf",
-        "KPOINTS.dos",
-        "KPATH.in",
-        "KPOINTS.band",
-        "KPOINTS.phonon",
-        "band.conf",
-        "BORN",
-    ]
+    ordered_paths = [*BUNDLE_FILES, "BORN"]
     entries: list[dict[str, Any]] = []
+    ordered_paths = [name for name in ordered_paths if not (system_dir / name).is_symlink()]
     states = file_generation_states(system_dir, ordered_paths)
     for relative_path in ordered_paths:
         full_path = system_dir / relative_path
@@ -2262,7 +2201,7 @@ def input_review_entries(system_dir: Path) -> list[dict[str, Any]]:
         entries.append(
             {
                 "path": relative_path,
-                "content": full_path.read_text(errors="ignore"),
+                "content": full_path.read_text(encoding="utf-8", errors="replace"),
                 "generated": relative_path in GENERATED_FILE_CANDIDATES,
                 "read_only": relative_path not in WRITABLE_FILE_CANDIDATES,
                 "generation_state": states.get(relative_path, {}),
@@ -6499,7 +6438,7 @@ def preview_file_path(system_dir: Path, relative_path: str) -> Path:
         and not _job_result_preview_path_allowed(normalized)
     ):
         raise HTTPException(status_code=400, detail=f"File is not available in UI: {relative_path}")
-    full_path = _resolved_path_within_root(system_dir / normalized, system_dir)
+    full_path = _resolved_path_within_root(system_dir / normalized, system_dir, preserve_root=True)
     if full_path is None:
         raise HTTPException(status_code=400, detail="Invalid path")
     return full_path
@@ -7571,7 +7510,7 @@ def launch_remote_step(system: str, step: str, mpi_np: int, profile_name: str) -
     return record
 
 
-def create_project(payload: ProjectCreateRequest) -> dict[str, Any]:
+def create_project(payload: ProjectCreateRequest, *, example: Example | None = None) -> dict[str, Any]:
     new_name = sanitize_project_name(payload.name)
     target_dir = SYSTEMS_DIR / new_name
     if target_dir.exists():
@@ -7590,14 +7529,25 @@ def create_project(payload: ProjectCreateRequest) -> dict[str, Any]:
 
     try:
         target_dir.mkdir(parents=True, exist_ok=False)
+    except FileExistsError as exc:
+        raise HTTPException(status_code=409, detail=f"Project already exists: {new_name}") from exc
+    # Only clean up directories this request actually created.
+    try:
         atomic_write_text(target_dir / "POSCAR", poscar_text if poscar_text.endswith("\n") else f"{poscar_text}\n")
         metadata = _project_seed_metadata(creation_mode, new_name, source_dir, payload.material_class)
+        if example:
+            metadata["formula"] = example.name
+            if example.band_path:
+                metadata.update(band_path_mode="custom", band_path_text=example.band_path)
+            structure_source = f"resources/examples/structures/{example.name}.vasp"
         write_json(target_dir / "metadata.json", metadata)
         write_system_lineage(target_dir, _project_lineage_payload(new_name, creation_mode, source_dir, structure_source))
-        initialize_project_inputs(target_dir, formula=new_name)
+        initialize_project_inputs(target_dir, formula=new_name, include_potcar=example is None)
         return system_payload(target_dir)
-    except Exception:
+    except Exception as exc:
         shutil.rmtree(target_dir, ignore_errors=True)
+        if isinstance(exc, ValueError):
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         raise
 
 
@@ -7606,7 +7556,11 @@ async def index(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"app_name": settings.app_name, "app_version": settings.app_version, "asset_version": ASSET_VERSION},
+        context={
+            "app_name": settings.app_name, "app_version": settings.app_version,
+            "asset_version": ASSET_VERSION, "examples": EXAMPLES.values(),
+            "cells": {item.name: parse_poscar_text(item.poscar()) for item in EXAMPLES.values()},
+        },
     )
 
 
@@ -7697,6 +7651,25 @@ def _serialized_route(fn):
             return fn(*args, **kwargs)
 
     return wrapper
+
+
+@app.get("/api/systems/{system_name}/inputs.zip", response_class=Response)
+@_serialized_route
+def download_inputs(system_name: str) -> Response:
+    system_dir = resolve_system_dir(system_name)
+    try:
+        archive = input_bundle(system_dir)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    filename = re.sub(r"[^A-Za-z0-9_-]", "_", system_dir.name)[:80] or "project"
+    return Response(
+        content=archive,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}-inputs.zip"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.post("/api/systems/{system_name}/dos/pdos")
@@ -7954,13 +7927,29 @@ async def create_submission_profile(payload: RemoteProfileRequest) -> dict[str, 
     return record
 
 
+@app.post("/api/examples/{example_name}", status_code=201)
+@_serialized_route
+def create_example(example_name: str) -> dict[str, Any]:
+    example = EXAMPLES.get(example_name)
+    if not example:
+        raise HTTPException(status_code=404, detail="Unknown example")
+    payload = ProjectCreateRequest(
+        name=example.available_name(SYSTEMS_DIR),
+        material_class=example.material_class,
+        structure_content=example.poscar(),
+    )
+    return create_project(payload, example=example)
+
+
 @app.post("/api/projects")
-async def create_project_endpoint(payload: ProjectCreateRequest) -> dict[str, Any]:
+@_serialized_route
+def create_project_endpoint(payload: ProjectCreateRequest) -> dict[str, Any]:
     return create_project(payload)
 
 
 @app.delete("/api/projects/{system_name}")
-async def delete_project_endpoint(system_name: str) -> dict[str, Any]:
+@_serialized_route
+def delete_project_endpoint(system_name: str) -> dict[str, Any]:
     return delete_project(system_name)
 
 

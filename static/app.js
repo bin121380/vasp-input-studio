@@ -47,15 +47,7 @@ const MATERIAL_CLASS_HELP = {
   molecule: "Molecule means an isolated cluster placed in a large box.",
 };
 
-const viewerState = {
-  rotX: -0.7,
-  rotY: 0.8,
-  zoom: 1.0,
-  dragging: false,
-  lastX: 0,
-  lastY: 0,
-  initialized: false,
-};
+let renderInspector;
 
 const WORKFLOW_VIEWS = {
   overview: {
@@ -585,7 +577,7 @@ function setOverview(data) {
     </div>
     <div class="metric">
       <div class="metric-label">Systems</div>
-      <div class="metric-value">${data.systems_count}</div>
+      <div id="overview-systems" class="metric-value">${data.systems_count}</div>
     </div>
     <div class="metric">
       <div class="metric-label">Memory</div>
@@ -782,6 +774,7 @@ function renderBackendStatus(payload) {
     ? `Troubleshooting guide: ${installAudit.troubleshooting_path}`
     : "";
   renderInstallationBanner(payload);
+  renderBeginnerGuide(state.selectedSystemDetail);
 }
 
 function renderInstallationBanner(payload = state.backendStatus) {
@@ -818,8 +811,8 @@ function renderInstallationBanner(payload = state.backendStatus) {
     panelTitle.textContent = "Installation Needs Fixes";
     panelSummary.textContent = `${failCount} blocking issue(s) detected${reviewCount > 0 ? `, plus ${reviewCount} follow-up item(s)` : ""}.`;
   } else {
-    panelTitle.textContent = "Installation Needs Review";
-    panelSummary.textContent = `${reviewCount} configuration item(s) still need manual completion before the full workflow is ready.`;
+    panelTitle.textContent = "Optional integrations";
+    panelSummary.textContent = "Input preparation works locally. Configure the tools below only for the workflows you use.";
   }
 
   panelChip.textContent = `${audit.overall || "review"} | ${Number(audit.counts?.pass || 0)}/${items.length}`;
@@ -857,28 +850,24 @@ function latticeMetricConfig(summary) {
 }
 
 function renderSystems() {
+  document.body.classList.toggle("no-projects", !state.systems.length);
+  const count = document.getElementById("overview-systems");
+  if (count) count.textContent = state.systems.length;
   const root = document.getElementById("systems-list");
   const systems = visibleSystems();
+  document.querySelector(".systems-toggle").hidden = !state.systems.some((item) => isUtilitySystem(item.name));
 
   root.innerHTML = systems.map((item) => {
     const latticeInfo = latticeMetricConfig(item.summary || {});
     const workflowState = classifySystemState(item);
     const finished = countFinishedSteps(item.steps);
     const total = Object.keys(item.steps || {}).length;
-    const chips = [];
-    if (latticeInfo.displayValue !== null && latticeInfo.displayValue !== undefined) {
-      const latticeLabel = latticeInfo.showPrimitiveRow ? "cubic a" : "a";
-      chips.push(`<span class="mini-chip">${latticeLabel} ${formatMetric(latticeInfo.displayValue, "Å", 3)}</span>`);
+    const info = [finished + "/" + total + " steps"];
+    if (latticeInfo.displayValue != null) {
+      info.push((latticeInfo.showPrimitiveRow ? "cubic a " : "a ") + formatMetric(latticeInfo.displayValue, "Å", 3));
     }
-    if (item.summary?.density_g_cm3 !== null && item.summary?.density_g_cm3 !== undefined) {
-      chips.push(`<span class="mini-chip">rho ${formatMetric(item.summary.density_g_cm3, "g/cm³", 3)}</span>`);
-    }
-    if (!chips.length) {
-      chips.push(`<span class="mini-chip">No summary metrics yet</span>`);
-    }
-    if (item.quarantined) {
-      chips.push(`<span class="mini-chip utility-chip">quarantined</span>`);
-    }
+    if (isUtilitySystem(item.name)) info.push("test");
+    if (item.quarantined) info.push("quarantined");
 
     return `
       <button class="system-card compact-system-card ${state.selectedSystem === item.name ? "active" : ""}" data-system="${escapeHtml(item.name)}">
@@ -887,22 +876,21 @@ function renderSystems() {
           ${statusBadge(workflowState)}
         </div>
         <div class="system-card-subhead">
-          <span class="small-label">${finished}/${total || 0} workflow steps done</span>
-          ${isUtilitySystem(item.name) ? `<span class="mini-chip utility-chip">template/test</span>` : ""}
-        </div>
-        <div class="system-stats compact">
-          ${chips.join("")}
+          <span class="small-label">${escapeHtml(info.join("  ·  "))}</span>
         </div>
       </button>
     `;
   }).join("");
 
   root.querySelectorAll("[data-system]").forEach((node) => {
-    node.addEventListener("click", () => selectSystem(node.dataset.system));
+    node.addEventListener("click", async () => {
+      const selected = await selectSystem(node.dataset.system);
+      if (selected) switchView("workbench");
+    });
   });
 
   const summary = document.getElementById("systems-summary");
-  const hiddenUtilityCount = state.systems.filter((item) => isUtilitySystem(item.name)).length;
+  const hiddenUtilityCount = state.systems.filter((item) => item.name !== state.selectedSystem && isUtilitySystem(item.name)).length;
   if (!systems.length) {
     summary.textContent = state.systemsQuery
       ? `No systems match "${state.systemsQuery}".`
@@ -910,9 +898,10 @@ function renderSystems() {
     root.innerHTML = `<div class="metric"><div class="metric-label">Systems</div><div class="metric-value">Nothing to show with the current filter.</div></div>`;
     return;
   }
+  const countText = systems.length + (systems.length === 1 ? " project" : " projects");
   summary.textContent = state.hideUtilitySystems && hiddenUtilityCount
-    ? `Showing ${systems.length} systems. ${hiddenUtilityCount} test/demo projects hidden.`
-    : `Showing ${systems.length} systems.`;
+    ? countText + " · " + hiddenUtilityCount + " hidden"
+    : countText;
 }
 
 function isUtilitySystem(name) {
@@ -1001,15 +990,15 @@ function visibleSystems() {
 function setModeNote() {
   document.getElementById("mode-chip").textContent = state.beginnerMode ? "beginner" : "expert override";
   document.getElementById("mode-note").textContent = state.beginnerMode
-    ? "Beginner mode keeps the interface local-first: project, files, quick submit, and logs. Advanced backend and remote panels stay hidden."
-    : "Expert Override shows backend and history details, and unlocks generated files for manual editing. Saving material parameters can still overwrite regenerated inputs.";
+    ? "Review inputs and adjust settings. Expert mode enables direct file editing and remote tools."
+    : "Edit generated files directly. Saving parameters may overwrite manual edits.";
   document.getElementById("mode-beginner").classList.toggle("active", state.beginnerMode);
   document.getElementById("mode-advanced").classList.toggle("active", !state.beginnerMode);
   document.body.classList.toggle("beginner-mode", state.beginnerMode);
   document.body.classList.toggle("advanced-mode", !state.beginnerMode);
   const workspaceChip = document.getElementById("workspace-mode-chip");
   if (workspaceChip) {
-    workspaceChip.textContent = state.beginnerMode ? "Local personal workbench" : "Local workbench + advanced tools";
+    workspaceChip.textContent = state.beginnerMode ? "Local project" : "Expert override";
   }
   const submitButton = document.getElementById("submit-job");
   if (submitButton) {
@@ -1029,6 +1018,7 @@ function setBeginnerMode(enabled) {
     console.warn("Unable to persist UI mode", error);
   }
   setModeNote();
+  if (state.beginnerMode && state.activeFlow === "converge") setFlowView("overview");
   renderBeginnerGuide(state.selectedSystemDetail);
 }
 
@@ -1157,6 +1147,15 @@ function renderBeginnerGuide(detail) {
     `Spin: ${material.spin_polarized ? "on" : "off"}`,
     `SCF mesh: ${material.kmesh_text || "auto"}`,
   ].join(" | ");
+  if (state.backendStatus && !state.backendStatus.features?.local_submission_available && next.type === "step") {
+    title.textContent = "Review your inputs";
+    note.textContent = "Use Setup to check the k-point mesh, cutoff and spin settings. Download the saved inputs from Overview.";
+    setupButton.disabled = false;
+    runButton.hidden = true;
+    actionStatus.textContent = "To run jobs here, configure the local VASP launcher.";
+    return;
+  }
+  runButton.hidden = false;
   runButton.disabled = !["step", "focus"].includes(next.type);
   runButton.textContent = next.type === "step"
     ? `Check and ${plainStepLabel(next.step)}`
@@ -1175,34 +1174,36 @@ function updateHero(detail) {
   const atomsCount = detail.structure?.atoms?.length || 0;
   const steps = Object.entries(detail.steps || {});
   const finishedCount = steps.filter(([, status]) => ["finished", "completed"].includes(status)).length;
-  const composition = detail.composition_formula || detail.material_settings?.formula || detail.name;
-  const quarantineNote = detail.quarantined ? " This system is quarantined until lineage issues are resolved." : "";
+  const material = detail.material_settings || {};
+  const subtype = {bulk: "Bulk crystal", "2d": "2D material", slab: "Slab", molecule: "Molecule"}[material.material_class] || "Structure";
+  const quarantineNote = detail.quarantined ? " · Quarantined — check project lineage" : "";
   document.getElementById("system-subtitle").textContent =
-    `${composition} | ${atomsCount} atoms in the current cell.${quarantineNote}`;
+    subtype + " · " + atomsCount + (atomsCount === 1 ? " atom" : " atoms") + " · " + (material.xc_electronic || "PBE") + quarantineNote;
   document.getElementById("hero-lattice-label").textContent = latticeInfo.displayLabel;
   document.getElementById("hero-lattice").textContent = formatMetric(latticeInfo.displayValue, "Å", 3);
-  document.getElementById("hero-lattice-note").textContent = latticeInfo.note;
-  document.getElementById("hero-density").textContent = formatMetric(summary.density_g_cm3, "g/cm³", 3);
-  document.getElementById("hero-moment").textContent = formatMetric(summary.magnetic_moment_muB, "uB", 3);
-  document.getElementById("hero-workflow").textContent = `${finishedCount} / ${steps.length} done`;
+  document.getElementById("hero-lattice").title = latticeInfo.note;
+  const mesh = detail.files?.["KPOINTS.scf"]?.split("\n")[3]?.trim().match(/^(\d+)\s+(\d+)\s+(\d+)/);
+  const encut = detail.files?.["INCAR.scf"]?.match(/^\s*ENCUT\s*=\s*([\d.]+)/im);
+  document.getElementById("hero-mesh").textContent = mesh ? mesh.slice(1).join(" × ") : "Custom";
+  document.getElementById("hero-cutoff").textContent = encut ? encut[1] + " eV" : "Default";
+  document.getElementById("hero-workflow").textContent = finishedCount + " / " + steps.length;
 }
 
 function renderSummary(detail) {
   document.getElementById("system-title").textContent = detail.name;
-  document.getElementById("selected-name").textContent = detail.name;
   updateHero(detail);
   const summary = detail.summary || {};
   const latticeInfo = latticeMetricConfig(summary);
   const metrics = [
-    [latticeInfo.displayLabel, latticeInfo.displayValue, "A"],
-    ...(latticeInfo.showPrimitiveRow ? [["Primitive |a1|", latticeInfo.primitiveValue, "A"]] : []),
-    ["Volume", summary.volume_A3, "A^3"],
-    ["Density", summary.density_g_cm3, "g/cm³"],
-    ["Moment", summary.magnetic_moment_muB, "uB"],
+    [latticeInfo.displayLabel, latticeInfo.displayValue, "Å"],
+    ...(latticeInfo.showPrimitiveRow ? [["Primitive |a1|", latticeInfo.primitiveValue, "Å"]] : []),
+    ["Volume", summary.volume_A3, "Å³"],
+    [["2d", "slab"].includes(detail.material_settings?.material_class) ? "Cell density incl. vacuum" : "Density", summary.density_g_cm3, "g/cm³"],
+    ["Moment", summary.magnetic_moment_muB, "μB"],
     ["Delta Hf", summary.formation_enthalpy_eV_per_atom, "eV/atom"],
     ["H wt%", summary.hydrogen_wt_percent, "%"],
   ];
-  document.getElementById("summary-grid").innerHTML = metrics.map(([label, value, unit]) => `
+  document.getElementById("summary-grid").innerHTML = metrics.filter(([, value]) => value != null).map(([label, value, unit]) => `
     <div class="metric">
       <div class="metric-label">${label}</div>
       <div class="metric-value">${formatMetric(value, unit, 3)}</div>
@@ -2540,7 +2541,6 @@ function syncFlowPanels() {
 
 function syncFlowMeta() {
   const config = flowConfig();
-  document.getElementById("workflow-chip").textContent = config.label;
   document.getElementById("submitter-title").textContent = config.step ? `${config.label} Submitter` : "Unified Submitter";
   document.getElementById("submitter-note").textContent = config.submitterNote || config.guidance || "Preview first, then submit to local or remote targets.";
   document.getElementById("result-highlights-title").textContent = config.step ? `${config.label} Highlights` : "Result Highlights";
@@ -2566,6 +2566,7 @@ function setFlowView(flowName) {
     const selected = button.dataset.flowTarget === state.activeFlow;
     button.classList.toggle("active", selected);
     button.setAttribute("aria-selected", selected ? "true" : "false");
+    button.tabIndex = selected ? 0 : -1;
   });
   syncFlowPanels();
   syncFlowMeta();
@@ -2775,7 +2776,7 @@ async function applySelectedSystemDetail(detail) {
   renderPhononNac(detail);
   renderTree(detail);
   await renderFileSelector(detail);
-  renderStructure(detail.structure);
+  renderInspector(detail);
   renderBeginnerGuide(detail);
   syncDeleteProjectControls();
   if (flowConfig().step) {
@@ -3803,181 +3804,45 @@ async function renderFileSelector(detail) {
   await loadSelectedFile(preferred);
 }
 
-function elementColor(element) {
-  const colors = {
-    H: "#e6edf5",
-    Na: "#7d5fff",
-    Mn: "#bd5d38",
-    Fe: "#bb7a24",
-    Co: "#2e7bb4",
-    O: "#d94b45",
-    C: "#5a5a5a",
-    N: "#4276ff",
-  };
-  return colors[element] || "#b55b2d";
-}
-
-function elementRadius(element) {
-  const radii = {
-    H: 0.18,
-    Na: 0.55,
-    Mn: 0.42,
-    Fe: 0.4,
-    Co: 0.39,
-    O: 0.32,
-    C: 0.3,
-    N: 0.31,
-  };
-  return radii[element] || 0.34;
-}
-
-function rotatePoint(point) {
-  const [x, y, z] = point;
-  const cy = Math.cos(viewerState.rotY);
-  const sy = Math.sin(viewerState.rotY);
-  const cx = Math.cos(viewerState.rotX);
-  const sx = Math.sin(viewerState.rotX);
-
-  const x1 = x * cy + z * sy;
-  const z1 = -x * sy + z * cy;
-  const y2 = y * cx - z1 * sx;
-  const z2 = y * sx + z1 * cx;
-  return [x1, y2, z2];
-}
-
-function renderStructure(structure) {
-  const canvas = document.getElementById("structure-canvas");
-  const ctx = canvas.getContext("2d");
-  const width = canvas.clientWidth || 640;
-  const height = canvas.clientHeight || 360;
-  canvas.width = width * window.devicePixelRatio;
-  canvas.height = height * window.devicePixelRatio;
-  ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
-  ctx.clearRect(0, 0, width, height);
-
-  ctx.fillStyle = "#fdf6eb";
-  ctx.fillRect(0, 0, width, height);
-
-  if (!structure) {
-    ctx.fillStyle = "#6e6558";
-    ctx.font = "16px IBM Plex Sans";
-    ctx.fillText("No POSCAR structure available.", 20, 40);
-    return;
+async function fetchInputBundle(detail) {
+  const response = await fetch("/api/systems/" + encodeURIComponent(detail.name) + "/inputs.zip", {cache: "no-store"});
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.detail || "Unable to read saved inputs.");
   }
+  return response.blob();
+}
 
-  const lattice = structure.lattice;
-  const atoms = structure.atoms || [];
-  const corners = [
-    [0, 0, 0],
-    lattice[0],
-    lattice[1],
-    lattice[2],
-    [lattice[0][0] + lattice[1][0], lattice[0][1] + lattice[1][1], lattice[0][2] + lattice[1][2]],
-    [lattice[0][0] + lattice[2][0], lattice[0][1] + lattice[2][1], lattice[0][2] + lattice[2][2]],
-    [lattice[1][0] + lattice[2][0], lattice[1][1] + lattice[2][1], lattice[1][2] + lattice[2][2]],
-    [
-      lattice[0][0] + lattice[1][0] + lattice[2][0],
-      lattice[0][1] + lattice[1][1] + lattice[2][1],
-      lattice[0][2] + lattice[1][2] + lattice[2][2],
-    ],
-  ];
-  const center = corners[7].map((value) => value / 2);
-  const points = corners.concat(atoms.map((atom) => atom.cartesian));
-  const centered = points.map((point) => point.map((value, idx) => value - center[idx]));
-  const maxSpan = Math.max(
-    1,
-    ...centered.flat().map((value) => Math.abs(value)),
-  );
-  const scale = (Math.min(width, height) * 0.33 * viewerState.zoom) / maxSpan;
-
-  const project = (point) => {
-    const [x, y, z] = rotatePoint(point);
-    return { x: width / 2 + x * scale, y: height / 2 - y * scale, z };
-  };
-
-  const projectedCorners = centered.slice(0, 8).map(project);
-  const projectedAtoms = atoms.map((atom, index) => {
-    const p = project(centered[8 + index]);
-    return { ...p, element: atom.element, radius: elementRadius(atom.element) * scale, color: elementColor(atom.element) };
-  });
-
-  const edges = [
-    [0, 1], [0, 2], [0, 3],
-    [1, 4], [1, 5], [2, 4],
-    [2, 6], [3, 5], [3, 6],
-    [4, 7], [5, 7], [6, 7],
-  ];
-  ctx.strokeStyle = "rgba(54, 39, 21, 0.55)";
-  ctx.lineWidth = 1.2;
-  edges.forEach(([a, b]) => {
-    ctx.beginPath();
-    ctx.moveTo(projectedCorners[a].x, projectedCorners[a].y);
-    ctx.lineTo(projectedCorners[b].x, projectedCorners[b].y);
-    ctx.stroke();
-  });
-
-  projectedAtoms
-    .sort((a, b) => a.z - b.z)
-    .forEach((atom) => {
-      ctx.beginPath();
-      ctx.fillStyle = atom.color;
-      ctx.arc(atom.x, atom.y, Math.max(4, atom.radius), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(20, 16, 12, 0.35)";
-      ctx.stroke();
+function initializeExamples() {
+  const cells = JSON.parse(document.getElementById("example-cells").textContent);
+  const buttons = document.querySelectorAll("[data-example]");
+  const status = document.getElementById("example-status");
+  const initial = status.textContent;
+  buttons.forEach((button) => {
+    const name = button.dataset.example;
+    StudioCrystal.thumbnail(button.querySelector("canvas"), cells[name], button.dataset.layer === "true");
+    button.addEventListener("click", async () => {
+      buttons.forEach((item) => { item.disabled = true; });
+      status.textContent = "Generating " + name + " inputs…";
+      try {
+        const detail = await fetchJSON("/api/examples/" + encodeURIComponent(name), {
+          method: "POST", timeoutMs: LONG_TASK_TIMEOUT_MS,
+        });
+        state.systemsQuery = document.getElementById("systems-search").value = "";
+        await refreshSystemsAndProfiles();
+        await selectSystem(detail.name);
+        if (state.selectedSystem !== detail.name) throw new Error("Project created. Refresh the project list to open it.");
+        switchView("workbench");
+        setFlowView("overview");
+        document.getElementById("system-title").focus({preventScroll: true});
+        status.textContent = initial;
+      } catch (error) {
+        status.textContent = "Could not open example. " + error.message;
+      } finally {
+        buttons.forEach((item) => { item.disabled = false; });
+      }
     });
-
-  const uniqueElements = [...new Set(atoms.map((atom) => atom.element))];
-  uniqueElements.forEach((element, index) => {
-    const x = 18;
-    const y = height - 18 - index * 24;
-    ctx.beginPath();
-    ctx.fillStyle = elementColor(element);
-    ctx.arc(x, y, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#3d352b";
-    ctx.font = "13px IBM Plex Sans";
-    ctx.fillText(element, x + 16, y + 4);
   });
-}
-
-function initViewer() {
-  if (viewerState.initialized) {
-    return;
-  }
-  const canvas = document.getElementById("structure-canvas");
-  canvas.addEventListener("mousedown", (event) => {
-    viewerState.dragging = true;
-    viewerState.lastX = event.clientX;
-    viewerState.lastY = event.clientY;
-  });
-  window.addEventListener("mouseup", () => {
-    viewerState.dragging = false;
-  });
-  window.addEventListener("mousemove", (event) => {
-    if (!viewerState.dragging || !state.selectedSystemDetail?.structure) {
-      return;
-    }
-    viewerState.rotY += (event.clientX - viewerState.lastX) * 0.01;
-    viewerState.rotX += (event.clientY - viewerState.lastY) * 0.01;
-    viewerState.lastX = event.clientX;
-    viewerState.lastY = event.clientY;
-    renderStructure(state.selectedSystemDetail.structure);
-  });
-  canvas.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    viewerState.zoom *= event.deltaY < 0 ? 1.08 : 0.92;
-    viewerState.zoom = Math.max(0.35, Math.min(3.2, viewerState.zoom));
-    if (state.selectedSystemDetail?.structure) {
-      renderStructure(state.selectedSystemDetail.structure);
-    }
-  });
-  window.addEventListener("resize", () => {
-    if (state.selectedSystemDetail?.structure) {
-      renderStructure(state.selectedSystemDetail.structure);
-    }
-  });
-  viewerState.initialized = true;
 }
 
 async function selectSystem(systemName) {
@@ -3992,6 +3857,7 @@ async function selectSystem(systemName) {
   const switchedSystems = previous.system !== systemName;
   state.selectedSystem = systemName;
   if (switchedSystems) {
+    renderInspector(null);
     state.selectedSystemDetail = null;
     state.selectedJobId = null;
     state.selectedJobResultContext = null;
@@ -4579,13 +4445,15 @@ function updateProjectWizardState() {
   const name = document.getElementById("new-project-name").value.trim();
   const structureText = document.getElementById("new-project-poscar").value.trim();
   const materialClass = document.getElementById("new-project-material-class").value;
+  const template = document.getElementById("new-project-template").value;
+  const hasSource = structureText || (template && template !== "__blank__");
   const step1 = document.getElementById("wizard-step-1");
   const step2 = document.getElementById("wizard-step-2");
   const step3 = document.getElementById("wizard-step-3");
 
   step1.className = `wizard-step ${name && materialClass ? "done" : "active"}`;
-  step2.className = `wizard-step ${structureText ? "done" : name && materialClass ? "active" : ""}`.trim();
-  step3.className = `wizard-step ${name ? "active" : ""}`.trim();
+  step2.className = `wizard-step ${hasSource ? "done" : name && materialClass ? "active" : ""}`.trim();
+  step3.className = `wizard-step ${name && hasSource ? "active" : ""}`.trim();
 }
 
 function loadImportedStructure(content, sourceName = "imported structure") {
@@ -4649,22 +4517,28 @@ function attachProjectImportHandlers() {
   });
   clear.addEventListener("click", () => {
     textarea.value = "";
+    document.getElementById("new-project-structure-format").value = "poscar";
+    document.getElementById("create-project-status").textContent = "Choose or paste a structure to continue.";
     document.getElementById("new-project-structure-hint").textContent =
-      "No imported structure loaded yet. Import or paste a POSCAR/CIF for a new project, or choose an existing system to fork its settings.";
+      "Files stay on this workspace.";
     updateProjectWizardState();
   });
-  textarea.addEventListener("input", updateProjectWizardState);
+  textarea.addEventListener("input", (event) => {
+    if (event.inputType === "insertFromPaste" && textarea.value.trim()) {
+      const format = detectStructureFormat("", textarea.value);
+      document.getElementById("new-project-structure-format").value = format;
+      document.getElementById("new-project-structure-hint").textContent = "Detected " + format.toUpperCase() + " in pasted text.";
+    }
+    updateProjectWizardState();
+  });
   document.getElementById("new-project-name").addEventListener("input", updateProjectWizardState);
   document.getElementById("new-project-template").addEventListener("change", updateProjectWizardState);
   document.getElementById("new-project-material-class").addEventListener("change", updateProjectWizardState);
-  document.getElementById("new-project-material-class").addEventListener("change", (e) => {
-    if (["slab", "2d"].includes(e.target.value)) {
-      alert("Note: For slab/2d environments, ensure sufficient vacuum in the POSCAR and consider enabling dipole corrections (LDIPOL=True) if polar.");
-    }
-  });
   document.getElementById("new-project-material-class").addEventListener("change", (event) => {
     document.getElementById("create-project-status").textContent =
-      MATERIAL_CLASS_HELP[event.target.value] || MATERIAL_CLASS_HELP.bulk;
+      ["slab", "2d"].includes(event.target.value)
+        ? "Check the vacuum direction and thickness. For a polar slab, review dipole corrections."
+        : MATERIAL_CLASS_HELP[event.target.value] || MATERIAL_CLASS_HELP.bulk;
   });
 }
 
@@ -4809,15 +4683,15 @@ async function createProject() {
   const creationMode = sourceSystem && sourceSystem !== "__blank__"
     ? "fork_settings"
     : "new_from_structure";
-  if (!name) {
-    alert("Enter a project name.");
-    return;
-  }
-  if (creationMode === "new_from_structure" && !String(structureContent || "").trim()) {
-    alert("Import or paste a POSCAR/CIF structure first.");
-    return;
-  }
   const status = document.getElementById("create-project-status");
+  const submit = document.getElementById("create-project");
+  if (!name || (creationMode === "new_from_structure" && !structureContent.trim())) {
+    status.classList.add("error");
+    status.textContent = !name ? "Enter a project name." : "Choose a file or paste a POSCAR or CIF first.";
+    document.getElementById(!name ? "new-project-name" : "new-project-poscar").focus();
+    return;
+  }
+  submit.disabled = true;
   status.classList.remove("error");
   status.textContent = creationMode === "new_from_structure"
     ? `Creating project ${name} as ${materialClass} from the imported structure...`
@@ -4838,18 +4712,23 @@ async function createProject() {
     });
     status.textContent = `Created project ${detail.name}. Initial defaults were seeded for ${materialClass}.`;
     document.getElementById("new-project-name").value = "";
+    document.getElementById("new-project-structure-format").value = "poscar";
+    state.systemsQuery = document.getElementById("systems-search").value = "";
     document.getElementById("new-project-template").value = "__blank__";
     document.getElementById("new-project-poscar").value = "";
     document.getElementById("new-project-structure-hint").textContent =
-      "No imported structure loaded yet. Import or paste a POSCAR/CIF for a new project, or choose an existing system to fork its settings.";
+      "Files stay on this workspace.";
     updateProjectWizardState();
     await refreshSystemsAndProfiles();
     await selectSystem(detail.name);
+    if (state.selectedSystem !== detail.name) throw new Error("Project created. Refresh the project list to open it.");
     switchView("workbench");
-    setFlowView("setup");
+    setFlowView("overview");
   } catch (error) {
     status.classList.add("error");
-    status.textContent = `Create project failed: ${error.message}`;
+    status.textContent = "Could not open project. " + error.message;
+  } finally {
+    submit.disabled = false;
   }
 }
 
@@ -4949,7 +4828,7 @@ async function saveMaterialSettings() {
     setMaterialFormStatus(
       `Saved parameters at ${payload.saved_at}. Regenerated ${payload.generated_files.length} derived files.${potcarNote} Review the full generated input text below before submitting jobs.`
     );
-    document.getElementById("input-review-panel")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    document.getElementById("input-inspector")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
   } catch (error) {
     setMaterialFormStatus(`Save failed: ${error.message}`, true);
   }
@@ -5006,8 +4885,17 @@ async function saveProfile() {
   }
 }
 
+function toggleProjectMenu(open) {
+  document.body.classList.toggle("menu-open", open);
+  document.getElementById("mobile-projects").setAttribute("aria-expanded", String(open));
+}
+
 function switchView(viewName) {
+  if (viewName === "workbench" && !state.selectedSystem) viewName = "welcome";
   state.activeView = viewName;
+  document.getElementById("welcome-back").hidden = !state.selectedSystem;
+  toggleProjectMenu(false);
+  window.scrollTo({top: 0, behavior: "instant"});
   document.querySelectorAll("[data-view-target]").forEach((button) => {
     button.classList.toggle("active", button.dataset.viewTarget === viewName);
   });
@@ -5027,7 +4915,14 @@ function toggleJobsPanel() {
 }
 
 async function bootstrap() {
-  initViewer();
+  renderInspector = StudioInspector.attach(document.getElementById("input-inspector"), {
+    getZip: fetchInputBundle,
+    onSetup: () => {
+      setFlowView("setup");
+      document.getElementById("workflow-tabs").scrollIntoView({block: "start"});
+    },
+  });
+  initializeExamples();
   try {
     state.beginnerMode = (localStorage.getItem("vasp-studio-mode") || "beginner") !== "advanced";
   } catch (error) {
@@ -5045,8 +4940,6 @@ async function bootstrap() {
   await refreshSystemsAndProfiles();
   if (state.systems.length) {
     await selectSystem(state.systems[0].name);
-  } else {
-    renderStructure(null);
   }
 
   await refreshJobs();
@@ -5140,6 +5033,12 @@ async function bootstrap() {
   document.getElementById("cleanup-jobs").addEventListener("click", cleanupJobsHistory);
   document.getElementById("mode-beginner").addEventListener("click", () => setBeginnerMode(true));
   document.getElementById("mode-advanced").addEventListener("click", () => setBeginnerMode(false));
+  document.getElementById("mobile-projects").addEventListener("click", () => {
+    toggleProjectMenu(!document.body.classList.contains("menu-open"));
+  });
+  document.getElementById("show-examples").addEventListener("click", () => switchView("welcome"));
+  document.getElementById("welcome-import").addEventListener("click", () => switchView("project-lab"));
+  document.getElementById("welcome-back").addEventListener("click", () => switchView("workbench"));
   const addProjectBtn = document.getElementById("add-new-project");
   if (addProjectBtn) {
     addProjectBtn.addEventListener("click", () => switchView("project-lab"));
@@ -5186,11 +5085,22 @@ async function bootstrap() {
 
   document.querySelectorAll("[data-flow-target]").forEach((button) => {
     button.addEventListener("click", () => setFlowView(button.dataset.flowTarget));
+    button.addEventListener("keydown", (event) => {
+      if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const tabs = Array.from(document.querySelectorAll("[data-flow-target]")).filter((tab) => tab.offsetWidth);
+      const delta = event.key === "ArrowRight" ? 1 : -1;
+      const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
+        (tabs.indexOf(button) + delta + tabs.length) % tabs.length;
+      tabs[index].focus();
+      tabs[index].click();
+    });
   });
 
-  switchView("workbench");
+  switchView(state.selectedSystem ? "workbench" : "welcome");
   setFlowView("overview");
   syncDeleteProjectControls();
+  document.body.classList.remove("starting");
   setInterval(() => {
     void refreshJobs();
   }, 7000);
@@ -5198,5 +5108,5 @@ async function bootstrap() {
 
 bootstrap().catch((error) => {
   console.error(error);
-  alert(`Failed to load VASP Input Studio: ${error.message}`);
+  document.querySelector(".loading-workspace").textContent = "Failed to open workspace. " + error.message;
 });

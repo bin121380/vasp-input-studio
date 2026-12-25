@@ -16,7 +16,7 @@ git clone https://github.com/bin121380/vasp-input-studio.git
 cd vasp-input-studio
 python3 -m venv .venv
 .venv/bin/pip install --upgrade pip
-.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-dev.txt
 ```
 
 Optional AiiDA support can be installed with:
@@ -47,7 +47,26 @@ Run the complete local check before opening a pull request:
 ./scripts/check_all.sh
 ```
 
-This compiles the Python sources, checks the browser JavaScript syntax, and runs the unit tests. The JavaScript check requires Node.js on `PATH`.
+This compiles the Python sources, checks the browser JavaScript syntax, and runs all tests with pytest, including the unittest suites. The JavaScript check requires Node.js on `PATH`.
+
+## Interactive demo
+
+The small POSCAR files in `resources/examples/structures/` are idealized teaching
+structures. Keep examples free of personal data, licensed files and run outputs.
+If you change the examples, the shared inspector or input generation, rebuild
+the standalone demo from the repository root and check its downloads.
+
+```bash
+.venv/bin/python scripts/build_preview.py
+.venv/bin/python -m pytest -q tests/test_preview.py
+```
+
+Open `docs/preview.html` locally and compare all three examples. The preview
+uses the same inspector as the live workbench, with precomputed inputs and
+archives. Switch languages and open [a shared file link](https://bin121380.github.io/vasp-input-studio/#zh/MoS2/Quick/KPOINTS.scf)
+to check the selected example, preset and file. Do not hand-edit the generated document.
+The GitHub Pages site is deployed separately from the application. See the
+[release checklist](docs/GITHUB_RELEASE_CHECKLIST.md).
 
 ## Pull requests
 
@@ -58,6 +77,6 @@ A pull request should:
 - describe how the change was tested;
 - link related issues;
 - keep unrelated formatting or refactoring out of the diff;
-- pass the GitHub Actions matrix for Python 3.10, 3.11, and 3.12.
+- pass the Linux matrix for Python 3.10, 3.11 and 3.12, plus Windows on Python 3.12.
 
 By submitting a contribution, you agree that it may be distributed under the repository's MIT License.
