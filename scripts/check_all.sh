@@ -14,6 +14,10 @@ find_python() {
     printf '%s\n' "$ROOT/.venv/Scripts/python.exe"
     return 0
   fi
+  if [[ "${RUNNER_OS:-}" == "Windows" ]]; then
+    command -v python
+    return 0
+  fi
   if command -v python3 >/dev/null 2>&1; then
     command -v python3
     return 0
