@@ -103,12 +103,11 @@ ensure_workspace_runner_assets()
 app = FastAPI(title=settings.app_name)
 app.mount("/static", StaticFiles(directory=str(Path(__file__).resolve().parents[1] / "static")), name="static")
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
-ASSET_VERSION = str(
-    max(
-        (Path(__file__).resolve().parents[1] / "static" / "app.js").stat().st_mtime_ns,
-        (Path(__file__).resolve().parents[1] / "static" / "styles.css").stat().st_mtime_ns,
-    )
-)
+ASSET_VERSION = str(max(
+    path.stat().st_mtime_ns
+    for path in (Path(__file__).resolve().parents[1] / "static").iterdir()
+    if path.is_file()
+))
 
 
 def local_legacy_runner_path() -> Path:
@@ -7557,6 +7556,7 @@ async def index(request: Request) -> HTMLResponse:
         context={
             "app_name": settings.app_name, "app_version": settings.app_version,
             "asset_version": ASSET_VERSION, "examples": EXAMPLES.values(),
+            "cells": {item.name: parse_poscar_text(item.poscar()) for item in EXAMPLES.values()},
         },
     )
 

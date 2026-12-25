@@ -1,0 +1,59 @@
+<article class="inspector full-span" id="input-inspector" data-flow-panels="overview,setup,relax,elastic,phonon">
+  <section class="crystal-pane" aria-label="Crystal structure">
+    <header class="inspect-head">
+      <h2>Structure</h2>
+      <select data-images aria-label="Periodic images">
+        <option value="single">Single cell</option>
+        <option value="boundary">Boundary images</option>
+        <option value="repeat">2 × 2 × 2 cells</option>
+        <option value="layer">3 × 3 × 1 cells</option>
+      </select>
+    </header>
+    <div class="crystal-viewport">
+      <canvas id="structure-canvas" tabindex="0" aria-label="Interactive crystal structure"></canvas>
+      <div class="camera-tools" role="group" aria-label="Structure view">
+        <button type="button" data-zoom-in aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" data-zoom-out aria-label="Zoom out" title="Zoom out">−</button>
+        <button type="button" data-reset aria-label="Reset view" title="Reset view">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
+        </button>
+      </div>
+    </div>
+    <footer>
+      <div data-legend aria-label="Atoms per input cell"></div>
+      <span>Drag to rotate</span>
+    </footer>
+  </section>
+  <section class="input-pane" aria-label="Input files">
+    <header class="inspect-head">
+      <h2>Input files</h2>
+      <select data-file aria-label="Choose input file"></select>
+    </header>
+    <div class="file-shortcuts" role="group" aria-label="Frequently used files">
+      <button type="button" data-pick="INCAR.scf">INCAR.scf</button>
+      <button type="button" data-pick="KPOINTS.scf">KPOINTS.scf</button>
+      <button type="button" data-pick="POSCAR">POSCAR</button>
+    </div>
+    <pre data-source tabindex="0" aria-label="File preview"></pre>
+    <footer>
+      <span data-file-state></span>
+      <div class="file-actions">
+        <button type="button" data-copy>Copy</button>
+        <button type="button" data-save>Save file</button>
+      </div>
+    </footer>
+  </section>
+  <div class="bundle-bar">
+    <div>
+      <strong data-bundle-title></strong>
+      <p data-bundle-note role="status"></p>
+    </div>
+    <div class="bundle-actions">
+      {% if not offline %}<button type="button" class="ghost" data-setup>Edit settings</button>{% endif %}
+      <button type="button" data-download>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        Download ZIP
+      </button>
+    </div>
+  </div>
+</article>
