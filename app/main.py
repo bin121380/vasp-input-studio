@@ -500,14 +500,17 @@ def _safe_ui_relative_path(relative_path: str) -> str | None:
     return normalized
 
 
-def _resolved_path_within_root(path: Path, root: Path) -> Path | None:
+def _resolved_path_within_root(path: Path, root: Path, *, preserve_root: bool = False) -> Path | None:
     try:
         resolved_path = path.resolve()
         resolved_root = root.resolve()
-        resolved_path.relative_to(resolved_root)
+        relative = resolved_path.relative_to(resolved_root)
     except (OSError, ValueError):
         return None
-    return resolved_path
+    # Keep project members relative to the supplied root even when resolve()
+    # expands a Windows short path (or the workspace itself is a symlink).
+    # Only the validated, canonical suffix is appended.
+    return root / relative if preserve_root else resolved_path
 
 
 def _job_result_preview_path_allowed(relative_path: str) -> bool:
@@ -1277,7 +1280,7 @@ def _job_attempt_dir(job: dict[str, Any]) -> Path | None:
         attempt_path = Path(raw)
         if not attempt_path.is_absolute():
             attempt_path = system_dir / raw
-        return _resolved_path_within_root(attempt_path, system_dir)
+        return _resolved_path_within_root(attempt_path, system_dir, preserve_root=True)
 
     default_path = _local_attempt_dir_for_job(system_dir, step, job_id)
     if default_path.exists():
@@ -6435,7 +6438,7 @@ def preview_file_path(system_dir: Path, relative_path: str) -> Path:
         and not _job_result_preview_path_allowed(normalized)
     ):
         raise HTTPException(status_code=400, detail=f"File is not available in UI: {relative_path}")
-    full_path = _resolved_path_within_root(system_dir / normalized, system_dir)
+    full_path = _resolved_path_within_root(system_dir / normalized, system_dir, preserve_root=True)
     if full_path is None:
         raise HTTPException(status_code=400, detail="Invalid path")
     return full_path

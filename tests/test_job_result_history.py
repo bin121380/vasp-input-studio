@@ -291,6 +291,27 @@ class JobResultHistoryTests(unittest.TestCase):
         self.assertTrue((archive_dir / "launcher.log").exists())
         self.assertIn("Finished scf", (archive_dir / "launcher.log").read_text(encoding="utf-8"))
 
+    def test_attempt_and_preview_use_the_configured_workspace_spelling(self) -> None:
+        # A logical root with a different resolved spelling is reproducible
+        # even on machines where Windows 8.3 aliases are disabled.
+        alias = self.base / "alias"
+        alias.mkdir()
+        root = alias / ".."
+        system = root / "Si"
+        relative = f"{main.LOCAL_ATTEMPT_WORKDIR_DIRNAME}/scf/Si-scf-old"
+        folder = self.system_dir / relative
+        folder.mkdir(parents=True)
+        (folder / "OUTCAR").write_text(SCF_OUTCAR_COMPLETE, encoding="utf-8")
+        job = {
+            "id": "Si-scf-old", "step": "scf", "target": "local", "backend": "legacy",
+            "system": "Si", "attempt_dir": str(folder.resolve()), "state": "finished",
+        }
+        with patch.object(main, "SYSTEMS_DIR", root), patch.object(main, "JOBS_FILE", self.jobs_file):
+            self.assertEqual(main._job_attempt_dir(job), system / relative)
+            preview = f"{main.JOB_RESULT_ARCHIVE_DIRNAME}/scf/Si-scf-old/OUTCAR"
+            self.assertEqual(main.preview_file_path(system, preview), system / preview)
+            self.assertEqual(main.job_result_context_payload(job)["source_run_dir"], relative)
+
     def test_non_latest_local_job_can_read_from_dedicated_attempt_directory(self) -> None:
         old_job = {
             "id": "Si-scf-old",
