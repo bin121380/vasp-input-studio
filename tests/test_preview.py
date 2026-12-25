@@ -9,6 +9,7 @@ from zipfile import ZipFile
 
 from app.bundles import BUNDLE_FILES
 from app.examples import EXAMPLES
+from scripts.build_preview import render_preview
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,10 +23,36 @@ def test_offline_viewer_has_no_remote_dependencies_and_tracks_source():
         assert (ROOT / "static" / asset).read_text(encoding="utf-8") in HTML, "Run python scripts/build_preview.py"
 
 
-def test_example_zip_matches_every_preview():
+def embedded_samples():
     source = re.search(r'<script id="samples" type="application/json">(.*?)</script>', HTML, re.S)
     assert source is not None
-    samples = json.loads(source.group(1))
+    return json.loads(source.group(1))
+
+
+def test_tour_tracks_templates_and_scripts():
+    assert HTML == render_preview(embedded_samples()), "Rebuild the demo with scripts/build_preview.py"
+
+
+def test_public_demo_links_open_files_the_tour_contains():
+    routes = {
+        "/".join((sample["name"], version["label"], entry["path"]))
+        for sample in embedded_samples()
+        for version in sample["versions"]
+        for entry in version["entries"]
+    }
+    base = "https://bin121380.github.io/vasp-input-studio/"
+    for language, filename in [("", "README.md"), ("zh/", "README.zh-CN.md")]:
+        readme = (ROOT / filename).read_text(encoding="utf-8")
+        anchors = re.findall(re.escape(base) + r"#([^\s)]+)", readme)
+        assert language + "MoS2/Quick/KPOINTS.scf" in anchors
+        for anchor in anchors:
+            if anchor == "zh":
+                continue
+            assert anchor.startswith(language) and anchor.removeprefix(language) in routes, anchor
+
+
+def test_example_zip_matches_every_preview():
+    samples = embedded_samples()
     assert [sample["name"] for sample in samples] == list(EXAMPLES)
     for sample in samples:
         assert [version["label"] for version in sample["versions"]] == ["Initial", "Quick", "Standard", "High"]

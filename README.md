@@ -2,23 +2,23 @@
 
 **Turn a CIF or POSCAR into a set of VASP inputs you can inspect before spending compute time.** Rotate the cell, compare k-point meshes, review `INCAR` settings and download the files from a local browser window.
 
-[中文说明](README.zh-CN.md) · [Interactive demo](#interactive-demo) · [Quick start](#quick-start) · [Input guide](docs/INPUT_GUIDE.md) · [Troubleshooting](INSTALLATION_TROUBLESHOOTING.md)
+**[Try the live demo](https://bin121380.github.io/vasp-input-studio/)** · [中文说明](README.zh-CN.md) · [Quick start](#quick-start) · [Input guide](docs/INPUT_GUIDE.md) · [Troubleshooting](INSTALLATION_TROUBLESHOOTING.md)
 
 [![CI](https://github.com/bin121380/vasp-input-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bin121380/vasp-input-studio/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-32638e)](requirements.txt)
 [![MIT license](https://img.shields.io/badge/license-MIT-087b68)](LICENSE)
 
-![A local SrTiO3 project showing a rotatable cubic cell, its SCF input, a 10 × 10 × 10 mesh and the ZIP download](docs/assets/workbench.png)
+[![A local SrTiO3 project showing a rotatable cubic cell, its SCF input, a 10 × 10 × 10 mesh and the ZIP download](docs/assets/workbench.png)](https://bin121380.github.io/vasp-input-studio/#SrTiO3/Initial/INCAR.scf)
 
 ## Interactive demo
 
-**Try the [single-file demo](docs/preview.html) without installing Python or VASP.** On GitHub, choose **Download raw file** and open `preview.html` in a browser. All three examples, the viewer and the downloads work offline.
+**[Compare k-point meshes for a MoS₂ monolayer](https://bin121380.github.io/vasp-input-studio/#MoS2/Quick/KPOINTS.scf)** without installing Python or VASP.
 
-1. Select **MoS₂** and open **KPOINTS.scf**.
-2. Switch **Starting settings** from **Quick** to **High**. The mesh changes from `6 6 1` to `13 13 1`. The third direction stays at one point because this example has vacuum along **c**.
-3. Open **INCAR.scf** to see the matching cutoff, then choose **Download ZIP**. The archive contains the 16 inputs shown in the demo and a manifest.
+1. Open the linked example. In `KPOINTS.scf`, the **Quick** mesh is `6 6 1`.
+2. Switch **Starting settings** to **High**. The mesh becomes `13 13 1`. The third direction stays at one point because this example has vacuum along **c**.
+3. Check `INCAR.scf` for the corresponding cutoff. **Download ZIP** saves the 16 displayed files and their manifest. **Copy link** shares the selected example, preset and file.
 
-The demo contains 12 precomputed input sets. The local app generates files from your own structures. No calculated energies, band structures or convergence claims are implied.
+You can also explore [cubic SrTiO₃](https://bin121380.github.io/vasp-input-studio/#SrTiO3/Initial/POSCAR) and [primitive Si](https://bin121380.github.io/vasp-input-studio/#Si/Initial/KPATH.in). The demo contains 12 precomputed input sets, with no calculated results. [Download the single HTML file](docs/preview.html) using **Download raw file** to use it offline. Install the local app to generate inputs from your own structures.
 
 ## Quick start
 

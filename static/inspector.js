@@ -33,7 +33,8 @@
     pre.scrollLeft = 0;
   }
 
-  function attach(root, {getZip, onSetup}) {
+  function attach(root, {getZip, onSetup, onFileChange}) {
+    const label = (english, chinese) => document.documentElement.lang === "zh-CN" ? chinese : english;
     const find = (selector) => root.querySelector(selector);
     const renderCell = StudioCrystal.attach(find(".crystal-pane"));
     const picker = find("[data-file]");
@@ -54,25 +55,29 @@
       }
       showCode(pre, current?.content || "");
       copy.disabled = save.disabled = !current;
-      copy.textContent = "Copy";
+      copy.textContent = label("Copy", "复制");
       const tags = current?.generation_state?.tags || [];
       const flags = tags.filter((tag) => ["stale", "manual", "untracked"].includes(tag));
-      status.textContent = flags.length ? flags.join(" · ") : (current?.content.trimEnd().split("\n").length || 0) + " lines";
+      status.textContent = flags.length ? flags.join(" · ") : (current?.content.trimEnd().split("\n").length || 0) + label(" lines", " 行");
       status.classList.toggle("needs-review", flags.length > 0);
       status.title = current?.generation_state?.note || "";
     };
-    picker.addEventListener("change", renderFile);
+    const selectFile = () => {
+      renderFile();
+      onFileChange?.(picker.value);
+    };
+    picker.addEventListener("change", selectFile);
     for (const button of shortcuts) {
       button.addEventListener("click", () => {
         picker.value = button.dataset.pick;
-        renderFile();
+        selectFile();
       });
     }
     copy.addEventListener("click", async () => {
       if (!current) return;
       try {
         await navigator.clipboard.writeText(current.content);
-        copy.textContent = "Copied";
+        copy.textContent = label("Copied", "已复制");
       } catch {
         // Clipboard access can be disabled for local files. Copy all lines even
         // when only the first 400 are displayed.
@@ -83,14 +88,14 @@
         document.body.append(field);
         field.select();
         try {
-          copy.textContent = document.execCommand("copy") ? "Copied" : "Use Save file";
+          copy.textContent = document.execCommand("copy") ? label("Copied", "已复制") : label("Use Save file", "请用保存文件");
         } catch {
-          copy.textContent = "Use Save file";
+          copy.textContent = label("Use Save file", "请用保存文件");
         }
         field.remove();
         copy.focus({preventScroll: true});
       }
-      setTimeout(() => { copy.textContent = "Copy"; }, 1800);
+      setTimeout(() => { copy.textContent = label("Copy", "复制"); }, 1800);
     });
     save.addEventListener("click", () => {
       if (current) download(new Blob([current.content], {type: "text/plain;charset=utf-8"}), current.path);
@@ -104,28 +109,29 @@
         const archive = await getZip(target);
         if (target === active) download(archive, (target.downloadName || target.name) + "-inputs.zip");
       } catch (error) {
-        if (target === active) note.textContent = "Export failed. " + error.message;
+        if (target === active) note.textContent = label("Export failed. ", "导出失败。") + error.message;
       } finally {
         busy = false;
         downloadButton.disabled = !active || !files.length;
       }
     });
-    return (detail) => {
+    return (detail, preferredFile) => {
       const previous = active?.name === detail?.name ? picker.value : "";
       active = detail;
       files = (detail?.input_review?.entries || []).filter((item) => item.path !== "BORN");
       renderCell(detail?.structure, detail?.name, detail?.material_settings?.material_class === "2d");
       picker.replaceChildren(...files.map((file) => new Option(file.path, file.path)));
-      picker.value = [previous, "INCAR.scf", files[0]?.path].find((value) => files.some((file) => file.path === value)) || "";
+      picker.value = [preferredFile, previous, "INCAR.scf", files[0]?.path].find((value) => files.some((file) => file.path === value)) || "";
       picker.disabled = !files.length;
       renderFile();
       const flagged = files.filter((item) => {
         const state = item.generation_state;
         return state?.managed && !state.fresh;
       });
-      title.textContent = files.length + " saved inputs + manifest.json";
+      title.textContent = files.length + label(" saved inputs + manifest.json", " 份输入文件和 manifest.json 清单");
       note.textContent = (flagged.length ? flagged.length + " to review. " : "") +
-        "Original POSCAR and stage files. POTCAR and run data excluded.";
+        label("Original POSCAR and stage files. POTCAR and run data excluded.",
+          "含原始 POSCAR 和各阶段输入文件。未包含 POTCAR 和计算结果。");
       note.classList.toggle("needs-review", flagged.length > 0);
       downloadButton.disabled = busy || !files.length;
     };

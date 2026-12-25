@@ -33,3 +33,18 @@ tar -tzf dist/vasp-input-studio-*-linux-*.tar.gz
 
 Inspect the archive contents and check a fresh installation. Release assets
 belong on the matching GitHub Release. Do not commit the release archive.
+
+## 4. Verify the public demo
+
+The [public preview](https://bin121380.github.io/vasp-input-studio/) is a static copy of
+`docs/preview.html`. Updating the application branch does not change Pages.
+
+- After reviewing the generated file, the maintainer can copy it to `index.html`
+  on the separate `gh-pages` branch. Preserve `.nojekyll`. Keep the demo branch
+  limited to these two files.
+- Compare the deployed file with the reviewed copy. Confirm that the
+  [English](https://bin121380.github.io/vasp-input-studio/#MoS2/Quick/KPOINTS.scf) and
+  [Chinese](https://bin121380.github.io/vasp-input-studio/#zh/MoS2/Quick/KPOINTS.scf)
+  links both open the Quick mesh and that switching to High changes the ZIP.
+- Check the local installation link and social preview image when moving to
+  a new release. Use only examples intended for public distribution.

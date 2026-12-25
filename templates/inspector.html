@@ -1,45 +1,45 @@
 <article class="inspector full-span" id="input-inspector" data-flow-panels="overview,setup,relax,elastic,phonon">
-  <section class="crystal-pane" aria-label="Crystal structure">
+  <section class="crystal-pane" aria-label="Crystal structure" data-zh-aria="晶体结构">
     <header class="inspect-head">
-      <h2>Structure</h2>
-      <select data-images aria-label="Periodic images">
-        <option value="single">Single cell</option>
-        <option value="boundary">Boundary images</option>
-        <option value="repeat">2 × 2 × 2 cells</option>
-        <option value="layer">3 × 3 × 1 cells</option>
+      <h2 data-zh="晶体结构">Structure</h2>
+      <select data-images aria-label="Periodic images" data-zh-aria="周期重复方式">
+        <option value="single" data-zh="单个晶胞">Single cell</option>
+        <option value="boundary" data-zh="补齐边界原子">Boundary images</option>
+        <option value="repeat" data-zh="2 × 2 × 2 晶胞">2 × 2 × 2 cells</option>
+        <option value="layer" data-zh="3 × 3 × 1 晶胞">3 × 3 × 1 cells</option>
       </select>
     </header>
     <div class="crystal-viewport">
       <canvas id="structure-canvas" tabindex="0" aria-label="Interactive crystal structure"></canvas>
-      <div class="camera-tools" role="group" aria-label="Structure view">
-        <button type="button" data-zoom-in aria-label="Zoom in" title="Zoom in">+</button>
-        <button type="button" data-zoom-out aria-label="Zoom out" title="Zoom out">−</button>
-        <button type="button" data-reset aria-label="Reset view" title="Reset view">
+      <div class="camera-tools" role="group" aria-label="Structure view" data-zh-aria="结构视图控制">
+        <button type="button" data-zoom-in aria-label="Zoom in" data-zh-aria="放大" title="Zoom in">+</button>
+        <button type="button" data-zoom-out aria-label="Zoom out" data-zh-aria="缩小" title="Zoom out">−</button>
+        <button type="button" data-reset aria-label="Reset view" data-zh-aria="复位" title="Reset view">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
         </button>
       </div>
     </div>
     <footer>
-      <div data-legend aria-label="Atoms per input cell"></div>
-      <span>Drag to rotate</span>
+      <div data-legend aria-label="Atoms per input cell" data-zh-aria="原始晶胞内的原子数"></div>
+      <span data-zh="拖动旋转">Drag to rotate</span>
     </footer>
   </section>
-  <section class="input-pane" aria-label="Input files">
+  <section class="input-pane" aria-label="Input files" data-zh-aria="输入文件">
     <header class="inspect-head">
-      <h2>Input files</h2>
-      <select data-file aria-label="Choose input file"></select>
+      <h2 data-zh="输入文件">Input files</h2>
+      <select data-file aria-label="Choose input file" data-zh-aria="选择输入文件"></select>
     </header>
-    <div class="file-shortcuts" role="group" aria-label="Frequently used files">
+    <div class="file-shortcuts" role="group" aria-label="Frequently used files" data-zh-aria="常用文件">
       <button type="button" data-pick="INCAR.scf">INCAR.scf</button>
       <button type="button" data-pick="KPOINTS.scf">KPOINTS.scf</button>
       <button type="button" data-pick="POSCAR">POSCAR</button>
     </div>
-    <pre data-source tabindex="0" aria-label="File preview"></pre>
+    <pre data-source tabindex="0" aria-label="File preview" data-zh-aria="文件预览"></pre>
     <footer>
       <span data-file-state></span>
       <div class="file-actions">
         <button type="button" data-copy>Copy</button>
-        <button type="button" data-save>Save file</button>
+        <button type="button" data-save data-zh="保存文件">Save file</button>
       </div>
     </footer>
   </section>
@@ -52,7 +52,7 @@
 {% if not offline %}      <button type="button" class="ghost" data-setup>Edit settings</button>{% endif %}
       <button type="button" data-download>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
-        Download ZIP
+        <span data-zh="下载 ZIP">Download ZIP</span>
       </button>
     </div>
   </div>

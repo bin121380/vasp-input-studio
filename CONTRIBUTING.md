@@ -49,7 +49,7 @@ Run the complete local check before opening a pull request:
 
 This compiles the Python sources, checks the browser JavaScript syntax, and runs all tests with pytest, including the unittest suites. The JavaScript check requires Node.js on `PATH`.
 
-## Offline tour
+## Interactive demo
 
 The small POSCAR files in `resources/examples/structures/` are idealized teaching
 structures. Keep examples free of personal data, licensed files and run outputs.
@@ -63,7 +63,10 @@ the standalone demo from the repository root and check its downloads.
 
 Open `docs/preview.html` locally and compare all three examples. The preview
 uses the same inspector as the live workbench, with precomputed inputs and
-archives. Do not hand-edit the generated document.
+archives. Switch languages and open [a shared file link](https://bin121380.github.io/vasp-input-studio/#zh/MoS2/Quick/KPOINTS.scf)
+to check the selected example, preset and file. Do not hand-edit the generated document.
+The GitHub Pages site is deployed separately from the application. See the
+[release checklist](docs/GITHUB_RELEASE_CHECKLIST.md).
 
 ## Pull requests
 

@@ -6,7 +6,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore VASP inputs from silicon, strontium titanate and monolayer MoS₂. Rotate unit cells and download example inputs offline.">
   <title>VASP Input Studio · Interactive examples</title>
-  <link rel="icon" href="data:,">
+  <meta property="og:title" content="VASP Input Studio · Compare real VASP input files">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Explore SrTiO₃, silicon and monolayer MoS₂. Rotate a cell, compare k-point meshes and download a complete example ZIP.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/bin121380/vasp-input-studio/f3c30dfd981e083d790819131fdc4e6939c80c90/docs/assets/workbench.png">
+  <meta property="og:image:alt" content="A strontium titanate unit cell beside its INCAR.scf file in the local workbench">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml;base64,{{ icon }}">
   <style>
     :root {
       --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
@@ -22,7 +28,11 @@
     .identity { font-size: 19px; letter-spacing: -.4px; }
     .identity svg { width: 36px; }
     .top a, .foot a { color: #1853ba; font-weight: 600; font-size: 14px; text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    .links { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .links button { color: #1853ba; font: 600 14px var(--font-sans); cursor: pointer; background: transparent; padding: 6px 0; border: 0; }
+    .links #language { border: 1px solid #cad9ea; padding: 5px 11px; border-radius: 8px; }
+    .top a:hover, .foot a:hover, .links button:hover { text-decoration: underline; }
+    .links #language:hover { background: #e7efff; text-decoration: none; }
     .intro { margin-block: 24px 13px; }
     h1 { font-size: clamp(25px, 4vw, 35px); line-height: 1.2; margin: 0; letter-spacing: -.7px; }
     .intro p, .foot p { margin: 6px 0; color: #50637d; font-size: 15px; }
@@ -36,7 +46,14 @@
     .foot { margin-top: 14px; }
     .foot p { font-size: 14px; }
     .notice { margin-top: 14px; padding-top: 14px; border-top: 1px solid #d7e1ee; color: #536780; font-size: 13px; }
-    @media (max-width: 600px) { main { padding-top: 15px; } .top a { font-size: 13px; } .identity { font-size: 16px; } .intro { margin-top: 20px; } }
+    @media (max-width: 600px) {
+      main { padding-top: 15px; }
+      .top a, .links button { font-size: 13px; }
+      .links { gap: 12px; }
+      .identity { font-size: 16px; }
+      .intro { margin-top: 16px; }
+      .settings { gap: 8px 12px; }
+    }
     {{ css|safe }}
   </style>
 </head>
@@ -44,65 +61,36 @@
   <main>
     <header class="top">
       <strong class="identity">{{ logo|safe }} VASP Input Studio</strong>
-      <a href="https://github.com/bin121380/vasp-input-studio" target="_blank" rel="noopener">View on GitHub ↗</a>
+      <div class="links">
+        <button type="button" id="language" lang="zh-CN" data-zh="English">中文</button>
+        <button type="button" id="share" hidden aria-live="polite" data-zh="复制链接">Copy link</button>
+        <a href="https://github.com/bin121380/vasp-input-studio" target="_blank" rel="noopener" data-zh="查看 GitHub ↗">View on GitHub ↗</a>
+      </div>
     </header>
     <div class="intro">
       <div aria-live="polite">
         <h1 id="name">Explore the examples</h1>
         <p id="description">Choose an example, rotate the crystal and inspect its saved files.</p>
       </div>
-      <nav aria-label="Example structures"></nav>
+      <nav aria-label="Example structures" data-zh-aria="示例结构"></nav>
     </div>
     <noscript>Enable JavaScript in your browser to explore these offline examples.</noscript>
     <div class="settings">
-      <label>Starting settings <select id="tier"></select></label>
+      <label><span data-zh="参数预设">Starting settings</span> <select id="tier"></select></label>
       <output id="metrics" for="tier"></output>
-      <small>Switch settings to compare generated files. Check convergence before use.</small>
+      <small data-zh="切换预设对比输入文件。计算前请先做收敛性测试。">Switch settings to compare generated files. Check convergence before use.</small>
     </div>
     {% include "inspector.html" %}
     <div class="foot">
-      <p>These examples work offline. Install the app to use your own structures and custom settings.</p>
-      <a href="https://github.com/bin121380/vasp-input-studio#quick-start">Install the local app →</a>
+      <p data-zh="示例支持离线使用。安装本地应用后，可导入自己的结构并自定义参数。">These examples work offline. Install the app to use your own structures and custom settings.</p>
+      <a href="https://github.com/bin121380/vasp-input-studio/pull/11" data-zh="在本地试用此版本 →">Try this version locally →</a>
     </div>
-    <p class="notice">These idealized structures and starting values are for teaching. Check convergence and supply your own licensed POTCAR before running a calculation. No VASP results are included. This independent project is unaffiliated with VASP Software GmbH.</p>
+    <p class="notice" data-zh="结构和参数用于教学。正式计算前请验证收敛性，并按元素顺序补充自己获授权的 POTCAR。此处不含 VASP 计算结果。VASP Input Studio 是独立开发的非官方项目，与 VASP Software GmbH 无隶属关系。">These idealized structures and starting values are for teaching. Check convergence and supply your own licensed POTCAR before running a calculation. No VASP results are included. This independent project is unaffiliated with VASP Software GmbH.</p>
   </main>
   <script id="samples" type="application/json">{{ samples|safe }}</script>
   <script>
     {{ js|safe }}
-    const samples = JSON.parse(document.getElementById("samples").textContent);
-    const render = StudioInspector.attach(document.getElementById("input-inspector"), {
-      getZip: (sample) => new Blob([Uint8Array.from(atob(sample.zip), (char) => char.charCodeAt(0))], {type: "application/zip"}),
-    });
-    const nav = document.querySelector("nav");
-    const tier = document.getElementById("tier");
-    let active;
-    for (const [index, version] of samples[0].versions.entries()) tier.add(new Option(version.label, String(index)));
-    function compare() {
-      const version = active.versions[tier.selectedIndex];
-      document.getElementById("metrics").textContent =
-        "SCF " + version.mesh.split(" ").join(" × ") + " · ENCUT " + version.cutoff + " eV";
-      render({...active, input_review: {entries: version.entries}, zip: version.zip,
-        downloadName: active.name + "-" + version.label.toLowerCase()});
-    }
-    tier.addEventListener("change", compare);
-    function choose(sample) {
-      active = sample;
-      document.getElementById("name").textContent = sample.label + " · " + sample.description;
-      document.getElementById("description").textContent = sample.structure.atoms.length + " atoms per cell · PBE · " +
-        (sample.material_settings.material_class === "2d" ? "In-plane band path" : "Bulk crystal");
-      for (const button of nav.children) button.setAttribute("aria-pressed", String(button.value === sample.name));
-      compare();
-    }
-    for (const sample of samples) {
-      const button = document.createElement("button");
-      button.textContent = sample.label;
-      button.value = sample.name;
-      button.addEventListener("click", () => { location.hash = sample.name; });
-      nav.append(button);
-    }
-    const fromHash = () => choose(samples.find((sample) => sample.name === location.hash.slice(1)) || samples[0]);
-    window.addEventListener("hashchange", fromHash);
-    fromHash();
+{{ preview|safe }}
   </script>
 </body>
 </html>

@@ -2,23 +2,23 @@
 
 **把 CIF 或 POSCAR 转成可以逐项检查的 VASP 输入文件。** 在本地浏览器中旋转晶胞、比较 k 点网格、核对 `INCAR`，再把输入文件打包带到计算节点。准备输入时无需安装 VASP。
 
-[English](README.md) · [交互演示](#交互演示) · [快速开始](#快速开始) · [输入文件指南](docs/INPUT_GUIDE.md) · [安装排查](INSTALLATION_TROUBLESHOOTING.md)
+**[在线试用](https://bin121380.github.io/vasp-input-studio/#zh)** · [English](README.md) · [快速开始](#快速开始) · [输入文件指南](docs/INPUT_GUIDE.md) · [安装排查](INSTALLATION_TROUBLESHOOTING.md)
 
 [![CI](https://github.com/bin121380/vasp-input-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bin121380/vasp-input-studio/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-32638e)](requirements.txt)
 [![MIT](https://img.shields.io/badge/license-MIT-087b68)](LICENSE)
 
-![SrTiO₃ 工作台。左侧为晶胞，右侧为 INCAR.scf，下方可下载 ZIP](docs/assets/workbench.png)
+[![SrTiO₃ 工作台。左侧为晶胞，右侧为 INCAR.scf，下方可下载 ZIP](docs/assets/workbench.png)](https://bin121380.github.io/vasp-input-studio/#zh/SrTiO3/Initial/INCAR.scf)
 
 ## 交互演示
 
-打开 [单文件演示](docs/preview.html)，在 GitHub 文件页点击右上角 **Download raw file**，然后用浏览器打开下载的 `preview.html`。演示包含三种结构、每种结构四组预生成的输入文件，可以离线使用。
+**[打开单层 MoS₂ 的 KPOINTS.scf](https://bin121380.github.io/vasp-input-studio/#zh/MoS2/Quick/KPOINTS.scf)**，无需安装 Python 或 VASP。
 
-1. 选 **MoS₂**，打开 **KPOINTS.scf**。
-2. 把 **Starting settings** 从 **Quick** 切到 **High**，k 点网格会从 `6 6 1` 变为 `13 13 1`。这个示例沿 **c** 方向留有真空，因此该方向始终只取一个点。
-3. 切到 **INCAR.scf** 查看对应的截断能，再点 **Download ZIP**，即可拿到当前这组 16 份输入文件及清单。
+1. 查看第 4 行，**快速 · Quick** 对应的 k 点网格为 `6 6 1`。
+2. 把**参数预设**切到**高精度 · High**，网格会变为 `13 13 1`。这个示例沿 **c** 方向留有真空，因此该方向始终只取一个点。
+3. 打开 `INCAR.scf` 核对截断能。点**下载 ZIP**，即可拿到这组 16 份输入文件和清单。点**复制链接**，同事打开时会看到相同的结构、预设和文件。
 
-演示只展示预先生成的输入。导入自己的结构、修改参数并重新生成文件，需要运行下面的本地应用。
+还可以查看[立方钙钛矿 SrTiO₃](https://bin121380.github.io/vasp-input-studio/#zh/SrTiO3/Initial/POSCAR) 和[硅原胞](https://bin121380.github.io/vasp-input-studio/#zh/Si/Initial/KPATH.in)。演示包含 12 组预先生成的输入，不含计算结果。需要离线使用时，打开[单文件演示](docs/preview.html)，点 **Download raw file**，再用浏览器打开下载的 HTML 文件。导入自己的结构并重新生成输入，需要安装本地应用。
 
 ## 快速开始
 

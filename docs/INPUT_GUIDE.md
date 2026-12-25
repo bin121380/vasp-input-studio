@@ -4,7 +4,7 @@
 
 ## Try a known structure
 
-The examples use idealized coordinates for teaching. They contain no calculated results. Start in **Examples**, open a project and inspect its saved files in **Overview**. Reopening an example creates a fresh copy with a numeric suffix.
+The examples use idealized coordinates for teaching. They contain no calculated results. Open the [interactive preview](https://bin121380.github.io/vasp-input-studio/) without installing anything. In the local app, start in **Examples**, open a project and inspect its saved files in **Overview**. Reopening an example creates a fresh copy with a numeric suffix.
 
 | Example POSCAR | Check in the viewer | Check in the files |
 | --- | --- | --- |

@@ -6,7 +6,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore VASP inputs from silicon, strontium titanate and monolayer MoS₂. Rotate unit cells and download example inputs offline.">
   <title>VASP Input Studio · Interactive examples</title>
-  <link rel="icon" href="data:,">
+  <meta property="og:title" content="VASP Input Studio · Compare real VASP input files">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Explore SrTiO₃, silicon and monolayer MoS₂. Rotate a cell, compare k-point meshes and download a complete example ZIP.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/bin121380/vasp-input-studio/f3c30dfd981e083d790819131fdc4e6939c80c90/docs/assets/workbench.png">
+  <meta property="og:image:alt" content="A strontium titanate unit cell beside its INCAR.scf file in the local workbench">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+CiAgPHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iMTMiIGZpbGw9IiMxNzRmY2MiLz4KICA8cGF0aCBkPSJtMjQgNyAxNSA5djE2bC0xNSA5LTE1LTlWMTZ6bTAgMzRWMjVMOSAxNm0xNSA5IDE1LTkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2QzZTdmZiIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8ZyBmaWxsPSIjZmZmIj48Y2lyY2xlIGN4PSI5IiBjeT0iMTYiIHI9IjMuOCIvPjxjaXJjbGUgY3g9IjM5IiBjeT0iMTYiIHI9IjMuOCIvPjxjaXJjbGUgY3g9IjI0IiBjeT0iNDAiIHI9IjMuOCIvPjwvZz4KICA8Y2lyY2xlIGN4PSIyNCIgY3k9IjI1IiByPSI1IiBmaWxsPSIjNjVmMmQ2Ii8+Cjwvc3ZnPgo=">
   <style>
     :root {
       --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
@@ -22,7 +28,11 @@
     .identity { font-size: 19px; letter-spacing: -.4px; }
     .identity svg { width: 36px; }
     .top a, .foot a { color: #1853ba; font-weight: 600; font-size: 14px; text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    .links { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .links button { color: #1853ba; font: 600 14px var(--font-sans); cursor: pointer; background: transparent; padding: 6px 0; border: 0; }
+    .links #language { border: 1px solid #cad9ea; padding: 5px 11px; border-radius: 8px; }
+    .top a:hover, .foot a:hover, .links button:hover { text-decoration: underline; }
+    .links #language:hover { background: #e7efff; text-decoration: none; }
     .intro { margin-block: 24px 13px; }
     h1 { font-size: clamp(25px, 4vw, 35px); line-height: 1.2; margin: 0; letter-spacing: -.7px; }
     .intro p, .foot p { margin: 6px 0; color: #50637d; font-size: 15px; }
@@ -36,7 +46,14 @@
     .foot { margin-top: 14px; }
     .foot p { font-size: 14px; }
     .notice { margin-top: 14px; padding-top: 14px; border-top: 1px solid #d7e1ee; color: #536780; font-size: 13px; }
-    @media (max-width: 600px) { main { padding-top: 15px; } .top a { font-size: 13px; } .identity { font-size: 16px; } .intro { margin-top: 20px; } }
+    @media (max-width: 600px) {
+      main { padding-top: 15px; }
+      .top a, .links button { font-size: 13px; }
+      .links { gap: 12px; }
+      .identity { font-size: 16px; }
+      .intro { margin-top: 16px; }
+      .settings { gap: 8px 12px; }
+    }
     /* The structure and saved-file inspector also runs without the app stylesheet. */
 .inspector {
   --ink: #172943;
@@ -184,63 +201,67 @@
   <circle cx="24" cy="25" r="5" fill="#65f2d6"/>
 </svg>
  VASP Input Studio</strong>
-      <a href="https://github.com/bin121380/vasp-input-studio" target="_blank" rel="noopener">View on GitHub ↗</a>
+      <div class="links">
+        <button type="button" id="language" lang="zh-CN" data-zh="English">中文</button>
+        <button type="button" id="share" hidden aria-live="polite" data-zh="复制链接">Copy link</button>
+        <a href="https://github.com/bin121380/vasp-input-studio" target="_blank" rel="noopener" data-zh="查看 GitHub ↗">View on GitHub ↗</a>
+      </div>
     </header>
     <div class="intro">
       <div aria-live="polite">
         <h1 id="name">Explore the examples</h1>
         <p id="description">Choose an example, rotate the crystal and inspect its saved files.</p>
       </div>
-      <nav aria-label="Example structures"></nav>
+      <nav aria-label="Example structures" data-zh-aria="示例结构"></nav>
     </div>
     <noscript>Enable JavaScript in your browser to explore these offline examples.</noscript>
     <div class="settings">
-      <label>Starting settings <select id="tier"></select></label>
+      <label><span data-zh="参数预设">Starting settings</span> <select id="tier"></select></label>
       <output id="metrics" for="tier"></output>
-      <small>Switch settings to compare generated files. Check convergence before use.</small>
+      <small data-zh="切换预设对比输入文件。计算前请先做收敛性测试。">Switch settings to compare generated files. Check convergence before use.</small>
     </div>
     <article class="inspector full-span" id="input-inspector" data-flow-panels="overview,setup,relax,elastic,phonon">
-  <section class="crystal-pane" aria-label="Crystal structure">
+  <section class="crystal-pane" aria-label="Crystal structure" data-zh-aria="晶体结构">
     <header class="inspect-head">
-      <h2>Structure</h2>
-      <select data-images aria-label="Periodic images">
-        <option value="single">Single cell</option>
-        <option value="boundary">Boundary images</option>
-        <option value="repeat">2 × 2 × 2 cells</option>
-        <option value="layer">3 × 3 × 1 cells</option>
+      <h2 data-zh="晶体结构">Structure</h2>
+      <select data-images aria-label="Periodic images" data-zh-aria="周期重复方式">
+        <option value="single" data-zh="单个晶胞">Single cell</option>
+        <option value="boundary" data-zh="补齐边界原子">Boundary images</option>
+        <option value="repeat" data-zh="2 × 2 × 2 晶胞">2 × 2 × 2 cells</option>
+        <option value="layer" data-zh="3 × 3 × 1 晶胞">3 × 3 × 1 cells</option>
       </select>
     </header>
     <div class="crystal-viewport">
       <canvas id="structure-canvas" tabindex="0" aria-label="Interactive crystal structure"></canvas>
-      <div class="camera-tools" role="group" aria-label="Structure view">
-        <button type="button" data-zoom-in aria-label="Zoom in" title="Zoom in">+</button>
-        <button type="button" data-zoom-out aria-label="Zoom out" title="Zoom out">−</button>
-        <button type="button" data-reset aria-label="Reset view" title="Reset view">
+      <div class="camera-tools" role="group" aria-label="Structure view" data-zh-aria="结构视图控制">
+        <button type="button" data-zoom-in aria-label="Zoom in" data-zh-aria="放大" title="Zoom in">+</button>
+        <button type="button" data-zoom-out aria-label="Zoom out" data-zh-aria="缩小" title="Zoom out">−</button>
+        <button type="button" data-reset aria-label="Reset view" data-zh-aria="复位" title="Reset view">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
         </button>
       </div>
     </div>
     <footer>
-      <div data-legend aria-label="Atoms per input cell"></div>
-      <span>Drag to rotate</span>
+      <div data-legend aria-label="Atoms per input cell" data-zh-aria="原始晶胞内的原子数"></div>
+      <span data-zh="拖动旋转">Drag to rotate</span>
     </footer>
   </section>
-  <section class="input-pane" aria-label="Input files">
+  <section class="input-pane" aria-label="Input files" data-zh-aria="输入文件">
     <header class="inspect-head">
-      <h2>Input files</h2>
-      <select data-file aria-label="Choose input file"></select>
+      <h2 data-zh="输入文件">Input files</h2>
+      <select data-file aria-label="Choose input file" data-zh-aria="选择输入文件"></select>
     </header>
-    <div class="file-shortcuts" role="group" aria-label="Frequently used files">
+    <div class="file-shortcuts" role="group" aria-label="Frequently used files" data-zh-aria="常用文件">
       <button type="button" data-pick="INCAR.scf">INCAR.scf</button>
       <button type="button" data-pick="KPOINTS.scf">KPOINTS.scf</button>
       <button type="button" data-pick="POSCAR">POSCAR</button>
     </div>
-    <pre data-source tabindex="0" aria-label="File preview"></pre>
+    <pre data-source tabindex="0" aria-label="File preview" data-zh-aria="文件预览"></pre>
     <footer>
       <span data-file-state></span>
       <div class="file-actions">
         <button type="button" data-copy>Copy</button>
-        <button type="button" data-save>Save file</button>
+        <button type="button" data-save data-zh="保存文件">Save file</button>
       </div>
     </footer>
   </section>
@@ -253,16 +274,16 @@
 
       <button type="button" data-download>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
-        Download ZIP
+        <span data-zh="下载 ZIP">Download ZIP</span>
       </button>
     </div>
   </div>
 </article>
     <div class="foot">
-      <p>These examples work offline. Install the app to use your own structures and custom settings.</p>
-      <a href="https://github.com/bin121380/vasp-input-studio#quick-start">Install the local app →</a>
+      <p data-zh="示例支持离线使用。安装本地应用后，可导入自己的结构并自定义参数。">These examples work offline. Install the app to use your own structures and custom settings.</p>
+      <a href="https://github.com/bin121380/vasp-input-studio/pull/11" data-zh="在本地试用此版本 →">Try this version locally →</a>
     </div>
-    <p class="notice">These idealized structures and starting values are for teaching. Check convergence and supply your own licensed POTCAR before running a calculation. No VASP results are included. This independent project is unaffiliated with VASP Software GmbH.</p>
+    <p class="notice" data-zh="结构和参数用于教学。正式计算前请验证收敛性，并按元素顺序补充自己获授权的 POTCAR。此处不含 VASP 计算结果。VASP Input Studio 是独立开发的非官方项目，与 VASP Software GmbH 无隶属关系。">These idealized structures and starting values are for teaching. Check convergence and supply your own licensed POTCAR before running a calculation. No VASP results are included. This independent project is unaffiliated with VASP Software GmbH.</p>
   </main>
   <script id="samples" type="application/json">[
   {
@@ -1581,7 +1602,9 @@
         item.textContent = element + " × " + count;
         legend.append(item);
       }
-      canvas.setAttribute("aria-label", (name || "Structure") + ", " + n + " sites. Use arrow keys to rotate, plus or minus to zoom and Home to reset.");
+      canvas.setAttribute("aria-label", document.documentElement.lang === "zh-CN"
+        ? (name || "晶体结构") + "，" + n + " 个原子位点。方向键旋转，加减键缩放，Home 键复位。"
+        : (name || "Structure") + ", " + n + " sites. Use arrow keys to rotate, plus or minus to zoom and Home to reset.");
       scene = structure && buildScene(structure, mode.value);
       if (switched) reset();
       else repaint();
@@ -1633,7 +1656,8 @@
     pre.scrollLeft = 0;
   }
 
-  function attach(root, {getZip, onSetup}) {
+  function attach(root, {getZip, onSetup, onFileChange}) {
+    const label = (english, chinese) => document.documentElement.lang === "zh-CN" ? chinese : english;
     const find = (selector) => root.querySelector(selector);
     const renderCell = StudioCrystal.attach(find(".crystal-pane"));
     const picker = find("[data-file]");
@@ -1654,25 +1678,29 @@
       }
       showCode(pre, current?.content || "");
       copy.disabled = save.disabled = !current;
-      copy.textContent = "Copy";
+      copy.textContent = label("Copy", "复制");
       const tags = current?.generation_state?.tags || [];
       const flags = tags.filter((tag) => ["stale", "manual", "untracked"].includes(tag));
-      status.textContent = flags.length ? flags.join(" · ") : (current?.content.trimEnd().split("\n").length || 0) + " lines";
+      status.textContent = flags.length ? flags.join(" · ") : (current?.content.trimEnd().split("\n").length || 0) + label(" lines", " 行");
       status.classList.toggle("needs-review", flags.length > 0);
       status.title = current?.generation_state?.note || "";
     };
-    picker.addEventListener("change", renderFile);
+    const selectFile = () => {
+      renderFile();
+      onFileChange?.(picker.value);
+    };
+    picker.addEventListener("change", selectFile);
     for (const button of shortcuts) {
       button.addEventListener("click", () => {
         picker.value = button.dataset.pick;
-        renderFile();
+        selectFile();
       });
     }
     copy.addEventListener("click", async () => {
       if (!current) return;
       try {
         await navigator.clipboard.writeText(current.content);
-        copy.textContent = "Copied";
+        copy.textContent = label("Copied", "已复制");
       } catch {
         // Clipboard access can be disabled for local files. Copy all lines even
         // when only the first 400 are displayed.
@@ -1683,14 +1711,14 @@
         document.body.append(field);
         field.select();
         try {
-          copy.textContent = document.execCommand("copy") ? "Copied" : "Use Save file";
+          copy.textContent = document.execCommand("copy") ? label("Copied", "已复制") : label("Use Save file", "请用保存文件");
         } catch {
-          copy.textContent = "Use Save file";
+          copy.textContent = label("Use Save file", "请用保存文件");
         }
         field.remove();
         copy.focus({preventScroll: true});
       }
-      setTimeout(() => { copy.textContent = "Copy"; }, 1800);
+      setTimeout(() => { copy.textContent = label("Copy", "复制"); }, 1800);
     });
     save.addEventListener("click", () => {
       if (current) download(new Blob([current.content], {type: "text/plain;charset=utf-8"}), current.path);
@@ -1704,28 +1732,29 @@
         const archive = await getZip(target);
         if (target === active) download(archive, (target.downloadName || target.name) + "-inputs.zip");
       } catch (error) {
-        if (target === active) note.textContent = "Export failed. " + error.message;
+        if (target === active) note.textContent = label("Export failed. ", "导出失败。") + error.message;
       } finally {
         busy = false;
         downloadButton.disabled = !active || !files.length;
       }
     });
-    return (detail) => {
+    return (detail, preferredFile) => {
       const previous = active?.name === detail?.name ? picker.value : "";
       active = detail;
       files = (detail?.input_review?.entries || []).filter((item) => item.path !== "BORN");
       renderCell(detail?.structure, detail?.name, detail?.material_settings?.material_class === "2d");
       picker.replaceChildren(...files.map((file) => new Option(file.path, file.path)));
-      picker.value = [previous, "INCAR.scf", files[0]?.path].find((value) => files.some((file) => file.path === value)) || "";
+      picker.value = [preferredFile, previous, "INCAR.scf", files[0]?.path].find((value) => files.some((file) => file.path === value)) || "";
       picker.disabled = !files.length;
       renderFile();
       const flagged = files.filter((item) => {
         const state = item.generation_state;
         return state?.managed && !state.fresh;
       });
-      title.textContent = files.length + " saved inputs + manifest.json";
+      title.textContent = files.length + label(" saved inputs + manifest.json", " 份输入文件和 manifest.json 清单");
       note.textContent = (flagged.length ? flagged.length + " to review. " : "") +
-        "Original POSCAR and stage files. POTCAR and run data excluded.";
+        label("Original POSCAR and stage files. POTCAR and run data excluded.",
+          "含原始 POSCAR 和各阶段输入文件。未包含 POTCAR 和计算结果。");
       note.classList.toggle("needs-review", flagged.length > 0);
       downloadButton.disabled = busy || !files.length;
     };
@@ -1734,37 +1763,91 @@
 })();
 
     const samples = JSON.parse(document.getElementById("samples").textContent);
-    const render = StudioInspector.attach(document.getElementById("input-inspector"), {
-      getZip: (sample) => new Blob([Uint8Array.from(atob(sample.zip), (char) => char.charCodeAt(0))], {type: "application/zip"}),
-    });
     const nav = document.querySelector("nav");
     const tier = document.getElementById("tier");
-    let active;
-    for (const [index, version] of samples[0].versions.entries()) tier.add(new Option(version.label, String(index)));
-    function compare() {
+    const picker = document.querySelector("[data-file]");
+    const language = document.getElementById("language");
+    const share = document.getElementById("share");
+    const names = {SrTiO3: "立方钙钛矿", Si: "金刚石结构原胞", MoS2: "六方单层"};
+    const tiers = {Initial: "初始", Quick: "快速", Standard: "标准", High: "高精度"};
+    const localized = Array.from(document.querySelectorAll("[data-zh]"), (el) => [el, el.textContent]);
+    const aria = Array.from(document.querySelectorAll("[data-zh-aria]"), (el) => [el, el.getAttribute("aria-label")]);
+    let active, chinese, shareTimer;
+    const render = StudioInspector.attach(document.getElementById("input-inspector"), {
+      getZip: (sample) => new Blob([Uint8Array.from(atob(sample.zip), (char) => char.charCodeAt(0))], {type: "application/zip"}),
+      onFileChange: updateAddress,
+    });
+
+    function localize(zh) {
+      if (zh === chinese) return;
+      chinese = zh;
+      document.documentElement.lang = zh ? "zh-CN" : "en";
+      language.lang = zh ? "en" : "zh-CN";
+      for (const [el, en] of localized) el.textContent = zh ? el.dataset.zh : en;
+      for (const [el, en] of aria) {
+        const value = zh ? el.dataset.zhAria : en;
+        el.setAttribute("aria-label", value);
+        if (el.hasAttribute("title")) el.title = value;
+      }
+      tier.replaceChildren(...samples[0].versions.map(({label}) =>
+        new Option(zh ? tiers[label] + " · " + label : label, label)));
+    }
+    function compare(file) {
       const version = active.versions[tier.selectedIndex];
       document.getElementById("metrics").textContent =
         "SCF " + version.mesh.split(" ").join(" × ") + " · ENCUT " + version.cutoff + " eV";
       render({...active, input_review: {entries: version.entries}, zip: version.zip,
-        downloadName: active.name + "-" + version.label.toLowerCase()});
+        downloadName: active.name + "-" + version.label.toLowerCase()}, file);
     }
-    tier.addEventListener("change", compare);
-    function choose(sample) {
-      active = sample;
-      document.getElementById("name").textContent = sample.label + " · " + sample.description;
-      document.getElementById("description").textContent = sample.structure.atoms.length + " atoms per cell · PBE · " +
-        (sample.material_settings.material_class === "2d" ? "In-plane band path" : "Bulk crystal");
-      for (const button of nav.children) button.setAttribute("aria-pressed", String(button.value === sample.name));
-      compare();
+
+    // Links contain only built-in sample IDs, tier labels and file names.
+    // Keep the Back button useful by replacing changes within an example.
+    function address(sample = active.name, zh = chinese) {
+      return "#" + (zh ? "zh/" : "") + [sample, tier.value, picker.value].join("/");
     }
+    function updateAddress() {
+      if (!share.hidden) history.replaceState(null, "", address());
+    }
+    function fromHash() {
+      const parts = location.hash.slice(1).split("/");
+      localize(parts[0] === "zh");
+      if (chinese) parts.shift();
+      const [name, label, file] = parts;
+      active = samples.find((sample) => sample.name === name) || samples[0];
+      tier.value = active.versions.find((version) => version.label === label)?.label || "Initial";
+      const count = active.structure.atoms.length;
+      const layer = active.material_settings.material_class === "2d";
+      const heading = active.label + " · " + (chinese ? names[active.name] : active.description);
+      document.title = heading + " | VASP Input Studio";
+      document.getElementById("name").textContent = heading;
+      document.getElementById("description").textContent = chinese
+        ? "每个晶胞 " + count + " 个原子 · PBE · " + (layer ? "面内能带路径" : "块体晶体")
+        : count + " atoms per cell · PBE · " + (layer ? "In-plane band path" : "Bulk crystal");
+      for (const button of nav.children) button.setAttribute("aria-pressed", String(button.value === active.name));
+      compare(file || "INCAR.scf");
+    }
+
     for (const sample of samples) {
       const button = document.createElement("button");
       button.textContent = sample.label;
       button.value = sample.name;
-      button.addEventListener("click", () => { location.hash = sample.name; });
+      button.addEventListener("click", () => { location.hash = address(sample.name); });
       nav.append(button);
     }
-    const fromHash = () => choose(samples.find((sample) => sample.name === location.hash.slice(1)) || samples[0]);
+    tier.addEventListener("change", () => { compare(); updateAddress(); });
+    language.addEventListener("click", () => { location.hash = address(active.name, !chinese); });
+    share.hidden = !["http:", "https:"].includes(location.protocol);
+    share.addEventListener("click", async () => {
+      updateAddress();
+      clearTimeout(shareTimer);
+      try {
+        await navigator.clipboard.writeText(location.origin + location.pathname + address());
+        share.textContent = chinese ? "链接已复制" : "Link copied";
+      } catch {
+        share.textContent = chinese ? "请复制地址栏链接" : "Copy from address bar";
+      }
+      shareTimer = setTimeout(() => { share.textContent = chinese ? "复制链接" : "Copy link"; }, 2200);
+    });
     window.addEventListener("hashchange", fromHash);
     fromHash();
   </script>

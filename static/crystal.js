@@ -198,7 +198,9 @@
         item.textContent = element + " × " + count;
         legend.append(item);
       }
-      canvas.setAttribute("aria-label", (name || "Structure") + ", " + n + " sites. Use arrow keys to rotate, plus or minus to zoom and Home to reset.");
+      canvas.setAttribute("aria-label", document.documentElement.lang === "zh-CN"
+        ? (name || "晶体结构") + "，" + n + " 个原子位点。方向键旋转，加减键缩放，Home 键复位。"
+        : (name || "Structure") + ", " + n + " sites. Use arrow keys to rotate, plus or minus to zoom and Home to reset.");
       scene = structure && buildScene(structure, mode.value);
       if (switched) reset();
       else repaint();

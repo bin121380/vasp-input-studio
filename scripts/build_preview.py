@@ -68,11 +68,19 @@ def build(temp: Path) -> str:
             "material_settings": {"material_class": example.material_class},
             "versions": versions,
         })
+    return render_preview(samples)
+
+
+def render_preview(samples: list[dict]) -> str:
     env = Environment(loader=FileSystemLoader(ROOT / "templates"), autoescape=select_autoescape())
     return env.get_template("preview.html").render(
         offline=True,
         samples=json.dumps(samples, ensure_ascii=False, indent=2).replace("<", "\\u003c"),
+        preview="\n".join(
+            "    " + line if line else "" for line in (ROOT / "static/preview.js").read_text(encoding="utf-8").splitlines()
+        ),
         logo=(ROOT / "static/mark.svg").read_text(encoding="utf-8"),
+        icon=base64.b64encode((ROOT / "static/mark.svg").read_bytes()).decode("ascii"),
         css=(ROOT / "static/inspector.css").read_text(encoding="utf-8"),
         js="\n".join((ROOT / "static" / name).read_text(encoding="utf-8") for name in ("crystal.js", "inspector.js")),
     ) + "\n"
