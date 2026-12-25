@@ -1302,7 +1302,7 @@ def save_material_settings(system_dir: Path, payload: dict[str, Any], backend: d
     }
 
 
-def initialize_project_inputs(system_dir: Path, *, formula: str | None = None) -> dict[str, Any]:
+def initialize_project_inputs(system_dir: Path, *, formula: str | None = None, include_potcar: bool = True) -> dict[str, Any]:
     metadata = read_json(system_dir / "metadata.json", {})
     poscar = parse_poscar_model((system_dir / "POSCAR").read_text(errors="ignore"))
     species = poscar["species"]
@@ -1338,7 +1338,7 @@ def initialize_project_inputs(system_dir: Path, *, formula: str | None = None) -
     planned_potcar = None
     family = str(metadata.get("potcar_family") or "PBE_64")
     mapping = metadata["potcar_mapping"]
-    if POTCAR_ARCHIVES.get(family) and POTCAR_ARCHIVES[family].exists():
+    if include_potcar and POTCAR_ARCHIVES.get(family) and POTCAR_ARCHIVES[family].exists():
         planned_potcar = build_potcar_bytes(system_dir, family, mapping)
     generated_contents = planned_generated_inputs(system_dir, metadata, [*GENERATED_FILE_CANDIDATES, *INCAR_TEMPLATE_FILES])
 

@@ -17,7 +17,7 @@ from typing import Any
 
 import psutil
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, field_validator
@@ -35,7 +35,9 @@ from .aiida_submit import (
     submit_aiida_submission,
     supports_aiida_submission,
 )
+from .bundles import BUNDLE_FILES, input_bundle
 from .config import settings
+from .examples import EXAMPLES, Example
 from .input_generation import generate_input_content, parse_poscar_model
 from .materials import (
     AUTO_REGEN_REASON_CUSTOM_BAND_PATH,
@@ -2186,26 +2188,9 @@ def system_summary(system_dir: Path) -> dict[str, Any]:
 
 
 def input_review_entries(system_dir: Path) -> list[dict[str, Any]]:
-    ordered_paths = [
-        "POSCAR",
-        "INCAR.relax",
-        "INCAR.scf",
-        "INCAR.dos",
-        "INCAR.converge",
-        "INCAR.band",
-        "INCAR.elastic",
-        "INCAR.charge",
-        "INCAR.phonon",
-        "KPOINTS.relax",
-        "KPOINTS.scf",
-        "KPOINTS.dos",
-        "KPATH.in",
-        "KPOINTS.band",
-        "KPOINTS.phonon",
-        "band.conf",
-        "BORN",
-    ]
+    ordered_paths = [*BUNDLE_FILES, "BORN"]
     entries: list[dict[str, Any]] = []
+    ordered_paths = [name for name in ordered_paths if not (system_dir / name).is_symlink()]
     states = file_generation_states(system_dir, ordered_paths)
     for relative_path in ordered_paths:
         full_path = system_dir / relative_path
@@ -2214,7 +2199,7 @@ def input_review_entries(system_dir: Path) -> list[dict[str, Any]]:
         entries.append(
             {
                 "path": relative_path,
-                "content": full_path.read_text(errors="ignore"),
+                "content": full_path.read_text(encoding="utf-8", errors="replace"),
                 "generated": relative_path in GENERATED_FILE_CANDIDATES,
                 "read_only": relative_path not in WRITABLE_FILE_CANDIDATES,
                 "generation_state": states.get(relative_path, {}),
@@ -7523,7 +7508,7 @@ def launch_remote_step(system: str, step: str, mpi_np: int, profile_name: str) -
     return record
 
 
-def create_project(payload: ProjectCreateRequest) -> dict[str, Any]:
+def create_project(payload: ProjectCreateRequest, *, example: Example | None = None) -> dict[str, Any]:
     new_name = sanitize_project_name(payload.name)
     target_dir = SYSTEMS_DIR / new_name
     if target_dir.exists():
@@ -7548,9 +7533,14 @@ def create_project(payload: ProjectCreateRequest) -> dict[str, Any]:
     try:
         atomic_write_text(target_dir / "POSCAR", poscar_text if poscar_text.endswith("\n") else f"{poscar_text}\n")
         metadata = _project_seed_metadata(creation_mode, new_name, source_dir, payload.material_class)
+        if example:
+            metadata["formula"] = example.name
+            if example.band_path:
+                metadata.update(band_path_mode="custom", band_path_text=example.band_path)
+            structure_source = f"examples/{example.name}.vasp"
         write_json(target_dir / "metadata.json", metadata)
         write_system_lineage(target_dir, _project_lineage_payload(new_name, creation_mode, source_dir, structure_source))
-        initialize_project_inputs(target_dir, formula=new_name)
+        initialize_project_inputs(target_dir, formula=new_name, include_potcar=example is None)
         return system_payload(target_dir)
     except Exception as exc:
         shutil.rmtree(target_dir, ignore_errors=True)
@@ -7564,7 +7554,10 @@ async def index(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"app_name": settings.app_name, "app_version": settings.app_version, "asset_version": ASSET_VERSION},
+        context={
+            "app_name": settings.app_name, "app_version": settings.app_version,
+            "asset_version": ASSET_VERSION, "examples": EXAMPLES.values(),
+        },
     )
 
 
@@ -7655,6 +7648,25 @@ def _serialized_route(fn):
             return fn(*args, **kwargs)
 
     return wrapper
+
+
+@app.get("/api/systems/{system_name}/inputs.zip", response_class=Response)
+@_serialized_route
+def download_inputs(system_name: str) -> Response:
+    system_dir = resolve_system_dir(system_name)
+    try:
+        archive = input_bundle(system_dir)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    filename = re.sub(r"[^A-Za-z0-9_-]", "_", system_dir.name)[:80] or "project"
+    return Response(
+        content=archive,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}-inputs.zip"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.post("/api/systems/{system_name}/dos/pdos")
@@ -7912,13 +7924,29 @@ async def create_submission_profile(payload: RemoteProfileRequest) -> dict[str, 
     return record
 
 
+@app.post("/api/examples/{example_name}", status_code=201)
+@_serialized_route
+def create_example(example_name: str) -> dict[str, Any]:
+    example = EXAMPLES.get(example_name)
+    if not example:
+        raise HTTPException(status_code=404, detail="Unknown example")
+    payload = ProjectCreateRequest(
+        name=example.available_name(SYSTEMS_DIR),
+        material_class=example.material_class,
+        structure_content=example.poscar(),
+    )
+    return create_project(payload, example=example)
+
+
 @app.post("/api/projects")
-async def create_project_endpoint(payload: ProjectCreateRequest) -> dict[str, Any]:
+@_serialized_route
+def create_project_endpoint(payload: ProjectCreateRequest) -> dict[str, Any]:
     return create_project(payload)
 
 
 @app.delete("/api/projects/{system_name}")
-async def delete_project_endpoint(system_name: str) -> dict[str, Any]:
+@_serialized_route
+def delete_project_endpoint(system_name: str) -> dict[str, Any]:
     return delete_project(system_name)
 
 
