@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   check:
+    # main requires check (3.10), check (3.11) and check (3.12).
+    name: check (${{ matrix.label || matrix.python-version }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -20,6 +22,7 @@ jobs:
         include:
           - os: windows-latest
             python-version: "3.12"
+            label: "Windows, 3.12"
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
