@@ -1,203 +1,80 @@
 # VASP Input Studio
 
-VASP Input Studio is a local web workbench for preparing, reviewing, and launching VASP-style materials workflows. It is designed for workstation and small-cluster use where VASP, POTCAR data, VASPKIT, phonopy, and AiiDA are installed separately by the user.
+**Turn a CIF or POSCAR into a set of VASP inputs you can inspect before spending compute time.** Rotate the cell, compare k-point meshes, review `INCAR` settings and download the files from a local browser window.
 
-Current release target: `0.0.5`
+[中文说明](README.zh-CN.md) · [Interactive demo](#interactive-demo) · [Quick start](#quick-start) · [Input guide](docs/INPUT_GUIDE.md) · [Troubleshooting](INSTALLATION_TROUBLESHOOTING.md)
 
-> **Disclaimer.** VASP Input Studio is an independent, unofficial tool. It is not affiliated with, endorsed by, or supported by the VASP developers or VASP Software GmbH. VASP is a trademark of its respective owner. Users must obtain their own VASP license, binaries, and POTCAR data.
+[![CI](https://github.com/bin121380/vasp-input-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bin121380/vasp-input-studio/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-32638e)](requirements.txt)
+[![MIT license](https://img.shields.io/badge/license-MIT-087b68)](LICENSE)
 
-## Status
+![A local SrTiO3 project showing a rotatable cubic cell, its SCF input, a 10 × 10 × 10 mesh and the ZIP download](docs/assets/workbench.png)
 
-This repository is suitable as an early public beta. The core application is a FastAPI backend with a single-page HTML/CSS/JavaScript interface. It is intentionally lightweight: there is no npm build step and no bundled VASP distribution.
+## Interactive demo
 
-The app can run in input-generation mode without external scientific executables. Job submission and post-processing features become available only when the relevant tools are configured.
+**Try the [single-file demo](docs/preview.html) without installing Python or VASP.** On GitHub, choose **Download raw file** and open `preview.html` in a browser. All three examples, the viewer and the downloads work offline.
 
-## Features
+1. Select **MoS₂** and open **KPOINTS.scf**.
+2. Switch **Starting settings** from **Quick** to **High**. The mesh changes from `6 6 1` to `13 13 1`. The third direction stays at one point because this example has vacuum along **c**.
+3. Open **INCAR.scf** to see the matching cutoff, then choose **Download ZIP**. The archive contains the 16 inputs shown in the demo and a manifest.
 
-- Import POSCAR/CIF structures into local projects.
-- Generate `INCAR.*`, `KPOINTS.*`, `KPATH.in`, `band.conf`, and related workflow inputs.
-- Track workflow state for relax, SCF, DOS, band, elastic, charge, phonon, and convergence stages.
-- Preview and edit managed input files with stale/manual-override checks.
-- Launch local jobs through a user-provided environment script.
-- Optionally submit through AiiDA when AiiDA, profiles, codes, daemon, and POTCAR families are configured.
-- Inspect selected result artifacts, including band, DOS, projected DOS, phonon dispersion, and phonon DOS data when available.
+The demo contains 12 precomputed input sets. The local app generates files from your own structures. No calculated energies, band structures or convergence claims are implied.
 
-## What Is Not Bundled
+## Quick start
 
-This project does not include:
+Use Python 3.10 or newer. Input preparation needs the Python dependencies only. There is no JavaScript build step, account or external calculation service.
 
-- VASP binaries
-- VASP license files
-- POTCAR archives or PAW datasets
-- VASPKIT binaries
-- phonopy binaries outside Python dependencies
-- AiiDA profiles, databases, daemon state, or RabbitMQ
-- user workspaces, calculation outputs, `WAVECAR`, `CHGCAR`, `OUTCAR`, or other run data
-
-Keep licensed VASP/POTCAR content outside the repository.
-
-## Repository Layout
-
-- `app/`: FastAPI backend and workflow logic
-- `static/`: browser-side JavaScript and CSS
-- `templates/`: HTML template
-- `resources/incar_templates/`: bundled neutral INCAR templates
-- `resources/scripts/`: bundled helper scripts for local direct submission
-- `resources/examples/`: example user configuration files
-- `tests/`: unit tests
-- `scripts/check_all.sh`: local validation script
-- `packaging/build_linux_release.sh`: release archive builder
-
-Runtime state is intentionally outside version control:
-
-- `data/` or `$VASP_STUDIO_WORKSPACE_ROOT`: user projects
-- `runtime/` or `$VASP_STUDIO_RUNTIME_DIR`: app runtime state
-- `.env.local`: machine-local configuration
-
-## Requirements
-
-- Python `>= 3.10`
-- Internet access during install, unless dependencies are pre-cached
-- Optional for local calculations: `vasp`, `mpirun`, `vaspkit`, `phonopy`
-- Optional for AiiDA workflows: AiiDA, aiida-vasp, a configured profile, daemon, VASP codes, and POTCAR family
-
-## Installation Profiles
-
-VASP Input Studio is intentionally layered. You can install only the parts you need:
-
-- Minimal local UI: install `requirements.txt` only. This supports structure import, input generation, file review, and workflow state tracking. It does not require VASP, MPI, VASPKIT, phonopy, AiiDA, RabbitMQ, or an AiiDA daemon.
-- Local direct VASP submission: configure `VASP_STUDIO_VASP_ENV_SCRIPT` to point at a machine-local shell file that exports VASP and MPI commands. VASPKIT, phonopy, Bader, and a local POTCAR archive remain optional helpers for specific post-processing features.
-- AiiDA backend: install `requirements-aiida.txt` and set `VASP_STUDIO_ENABLE_AIIDA_BACKEND=1`. This is only needed for AiiDA-backed submissions and convergence workflows. RabbitMQ, the daemon, codes, and POTCAR families are not required for the minimal UI or direct local runner.
-
-By default, `.env.example` keeps AiiDA disabled. Do not enable `VASP_STUDIO_ENABLE_AIIDA_BACKEND` unless you want the UI to check AiiDA profile and daemon health.
-
-## Install From Source
+**Linux or macOS**
 
 ```bash
 git clone https://github.com/bin121380/vasp-input-studio.git
 cd vasp-input-studio
-python3 -m venv .venv
-.venv/bin/pip install --upgrade pip
-.venv/bin/pip install -r requirements.txt
-```
-
-Optional AiiDA dependencies:
-
-```bash
-.venv/bin/pip install -r requirements-aiida.txt
-```
-
-The bundled installer follows the same split. For the minimal local UI, run:
-
-```bash
 ./install.sh
-```
-
-To also install optional AiiDA Python dependencies, run:
-
-```bash
-INSTALL_AIIDA=1 ./install.sh
-```
-
-Create local configuration (skip if you ran `./install.sh`, which already
-creates `.env.local`; `-n` avoids overwriting an existing file):
-
-```bash
-cp -n .env.example .env.local
-```
-
-Edit `.env.local` for your machine. At minimum, set workspace and runtime paths you want the app to use.
-
-## Run
-
-```bash
 ./start.sh
 ```
 
-The default URL is:
+**Windows PowerShell** · structure import, input generation and review
 
-```text
-http://127.0.0.1:8010
+```powershell
+git clone https://github.com/bin121380/vasp-input-studio.git
+Set-Location vasp-input-studio
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8010
 ```
 
-You can override host and port:
+Open [127.0.0.1:8010](http://127.0.0.1:8010). Select **SrTiO₃** or **Import POSCAR or CIF**. On an existing workspace, choose **Examples** or **+ New project**. Each example creates a separate editable project. Nothing is submitted automatically.
 
-```bash
-VASP_STUDIO_HOST=0.0.0.0 VASP_STUDIO_PORT=8010 ./start.sh
-```
+![The example picker offers cubic SrTiO3, primitive silicon and monolayer MoS2](docs/assets/examples.png)
 
-> **Security warning.** The application has no authentication and is designed for single-user use on a trusted machine. It can execute user-configured scripts and manage files in the workspace. Keep the default `127.0.0.1` binding unless you fully control the network; never expose the port to an untrusted network or the public internet. If you must reach it from another machine, use an SSH tunnel (`ssh -L 8010:127.0.0.1:8010 user@host`) instead of binding to `0.0.0.0`.
+## What can I check?
 
-## Optional Local VASP Submission
+| Question | Where to look |
+| --- | --- |
+| Does the structure match my model? | **Overview** shows the cell, sites and periodic images. The legend counts sites in the original POSCAR. |
+| Does the k-point mesh make sense for this cell? | **Setup** suggests meshes using the cell geometry and flags possible vacuum directions. Compare Quick, Standard and High before saving. |
+| Which files will I take to the cluster? | Inspect individual files, copy text or export the saved stage inputs. The manifest lists checksums, missing files, edits and stale inputs. |
+| What changed after relaxation? | Review the downstream structure and file freshness. The input ZIP contains the original POSCAR. A relaxed CONTCAR must be transferred separately. |
+| Can I run and inspect calculations? | Configure a local POSIX runner or AiiDA. Track relaxation, SCF, DOS, band, elastic, charge, phonon and convergence stages. Explore available band, DOS, projected DOS and phonon data. |
 
-Local submission requires a shell script that exports the commands used by the runner:
+**Before running VASP**, verify the potential order, spin state, cutoff, k sampling and stage prerequisites. The presets are starting points. An exported ZIP is a collection of stage files. It excludes POTCAR, run directories and local settings. See [how to prepare a stage and verify a bundle](docs/INPUT_GUIDE.md).
 
-```bash
-cp resources/examples/vasp_env.example.sh ./vasp-env.local.sh
-```
+## Installation profiles
 
-Edit the copied file and set real commands, then point `.env.local` at it:
+| Goal | Setup |
+| --- | --- |
+| Prepare inputs only | Install [requirements.txt](requirements.txt). The app uses ASE for CIF import and can generate band paths with SeeK-path. |
+| Run local calculations | Configure your own VASP, MPI and [environment script](resources/examples/vasp_env.example.sh) on a POSIX system. Add VASPKIT, phonopy or Bader as needed. |
+| Use AiiDA | Install [requirements-aiida.txt](requirements-aiida.txt) and configure the profile, daemon, codes and POTCAR family separately. |
 
-```bash
-VASP_STUDIO_VASP_ENV_SCRIPT=/absolute/path/to/vasp-env.local.sh
-VASP_STUDIO_VASPKIT_CMD=/absolute/path/to/vaspkit
-VASP_STUDIO_POTCAR_ARCHIVE_PBE_64=/absolute/path/to/POTCAR_PBE_64.tar.gz
-```
+See [configuration, manual installation and storage paths](docs/CONFIGURATION.md). VASP Input Studio has no built-in authentication and can execute configured commands. Keep it on `127.0.0.1` and use an SSH tunnel for remote access. See [Security](SECURITY.md).
 
-The sample `vasp-env.local.sh` should stay local and should not be committed.
+## Feedback and citation
 
-## Optional AiiDA Backend
+This project is in public beta. [Report an issue](https://github.com/bin121380/vasp-input-studio/issues/new/choose) with the smallest shareable structure, your platform and what you expected. If the tool saved you a round of input preparation, a star helps other researchers find it.
 
-Install optional Python dependencies, either with `INSTALL_AIIDA=1 ./install.sh` or manually:
+For development, see [Contributing](CONTRIBUTING.md). To cite the software and its scientific dependencies, see [CITATION.cff](CITATION.cff) and the [SeeK-path citation guidance](https://seekpath.readthedocs.io/en/latest/maindoc.html#how-to-cite).
 
-```bash
-.venv/bin/pip install -r requirements-aiida.txt
-```
+## License and independence
 
-Then configure `.env.local`:
-
-```bash
-VASP_STUDIO_ENABLE_AIIDA_BACKEND=1
-VASP_STUDIO_AIIDA_PROFILE_NAME=vasp_studio_pg
-VASP_STUDIO_AIIDA_CODE_STD_LABEL=vasp_std_localhost
-VASP_STUDIO_AIIDA_CODE_GAM_LABEL=vasp_gam_localhost
-VASP_STUDIO_AIIDA_POTCAR_FAMILY_NAME=PBE_64
-```
-
-The installer does not create an AiiDA profile, start a daemon, register codes, or register POTCAR families. See [INSTALLATION_TROUBLESHOOTING.md](INSTALLATION_TROUBLESHOOTING.md) for the required post-install checks.
-
-## Check Before Committing
-
-```bash
-./scripts/check_all.sh
-```
-
-This runs:
-
-- Python bytecode compilation for `app/`
-- JavaScript syntax check for `static/app.js`
-- the unit test suite in `tests/`
-
-The JavaScript syntax check requires a Node.js runtime on `PATH` (or set
-`NODE=/path/to/node`); the app itself does not need Node.js.
-
-## Build A Release Bundle
-
-```bash
-./packaging/build_linux_release.sh
-```
-
-The archive is written to `dist/` and intentionally excludes virtual environments, local `.env.local`, workspace data, runtime state, tests, and generated calculation outputs.
-
-## Publishing To GitHub
-
-Before publishing, review [docs/GITHUB_RELEASE_CHECKLIST.md](docs/GITHUB_RELEASE_CHECKLIST.md).
-
-Important:
-
-- Do not commit `.env.local`, virtual environments, release archives, POTCAR files, VASP outputs, or local launcher scripts.
-- Configure `git config user.name` and `user.email` before the first commit; a GitHub noreply address avoids publishing a personal email.
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
+[MIT](LICENSE) covers the Studio code. Bundled fonts retain their own licenses. VASP Input Studio is an independent, unofficial project. It is unaffiliated with the VASP developers and VASP Software GmbH. VASP is a trademark of its respective owner. Obtain your own VASP license, executables and POTCAR datasets. None are distributed here.

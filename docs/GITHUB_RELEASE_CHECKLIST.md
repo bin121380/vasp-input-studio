@@ -2,80 +2,34 @@
 
 Use this checklist from the repository root before publishing.
 
-## 1. Run Local Checks
+## 1. Run local checks
+
+Install the [development dependencies](../requirements-dev.txt). Rebuild the
+offline tour when the examples, templates or viewer change. Verify the
+downloaded files before publishing.
 
 ```bash
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python scripts/build_preview.py
 ./scripts/check_all.sh
+git diff --check
 ```
 
-Expected result:
+## 2. Review the change
 
-```text
-All checks passed.
-```
+- Inspect the staged paths with `git diff --cached --name-only`.
+- Exclude private structures, credentials, .env.local, virtual environments, actual calculation outputs and licensed files.
+- Check that screenshots use only the example workspace and contain no personal paths.
+- Open the English and Chinese README links on the branch.
+- Confirm that tests pass on all supported CI platforms.
+- For a tagged release, align VERSION, CITATION.cff and the release notes before tagging.
 
-## 2. Review Files That Would Be Committed
-
-If this directory is not a git repository yet:
-
-```bash
-git init
-git branch -M main
-```
-
-Then inspect the candidate file list without committing:
-
-```bash
-git add --dry-run .
-```
-
-Look for anything that must not be public:
-
-```bash
-git add --dry-run . | grep -E '(\.env\.local|\.venv|\.tools|\.tar\.gz|POTCAR|WAVECAR|CHGCAR|OUTCAR|vasp-env|/home/|Users/)'
-```
-
-That command should print nothing important. If it does, update `.gitignore` before committing.
-
-## 3. Confirm The License
-
-The repository ships with an MIT `LICENSE` file. Confirm the copyright holder
-line is correct before making the repository public, and keep the license
-mentioned in `README.md`.
-
-## 4. Configure Git Identity
-
-Commits permanently record the configured author. Set an identity you are
-comfortable publishing (a GitHub noreply address avoids exposing a personal
-email):
-
-```bash
-git config user.name "<display-name>"
-git config user.email "<id>+<username>@users.noreply.github.com"
-```
-
-## 5. Commit
-
-```bash
-git status --short
-git add .
-git status --short
-git commit -m "Prepare VASP Input Studio for public release"
-```
-
-## 6. Push
-
-Create an empty GitHub repository, then:
-
-```bash
-git remote add origin git@github.com:<owner>/vasp-input-studio.git
-git push -u origin main
-```
-
-## 7. Optional Release Archive
+## 3. Check the archive
 
 ```bash
 ./packaging/build_linux_release.sh
+tar -tzf dist/vasp-input-studio-*-linux-*.tar.gz
 ```
 
-Upload the generated `dist/*.tar.gz` file as a GitHub Release asset, not as a committed source file.
+Inspect the archive contents and check a fresh installation. Release assets
+belong on the matching GitHub Release. Do not commit the release archive.

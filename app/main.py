@@ -7536,7 +7536,7 @@ def create_project(payload: ProjectCreateRequest, *, example: Example | None = N
             metadata["formula"] = example.name
             if example.band_path:
                 metadata.update(band_path_mode="custom", band_path_text=example.band_path)
-            structure_source = f"examples/{example.name}.vasp"
+            structure_source = f"resources/examples/structures/{example.name}.vasp"
         write_json(target_dir / "metadata.json", metadata)
         write_system_lineage(target_dir, _project_lineage_payload(new_name, creation_mode, source_dir, structure_source))
         initialize_project_inputs(target_dir, formula=new_name, include_potcar=example is None)

@@ -74,6 +74,6 @@ A pull request should:
 - describe how the change was tested;
 - link related issues;
 - keep unrelated formatting or refactoring out of the diff;
-- pass the GitHub Actions matrix for Python 3.10, 3.11, and 3.12.
+- pass the Linux matrix for Python 3.10, 3.11 and 3.12, plus Windows on Python 3.12.
 
 By submitting a contribution, you agree that it may be distributed under the repository's MIT License.
