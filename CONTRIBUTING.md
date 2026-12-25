@@ -49,6 +49,22 @@ Run the complete local check before opening a pull request:
 
 This compiles the Python sources, checks the browser JavaScript syntax, and runs all tests with pytest, including the unittest suites. The JavaScript check requires Node.js on `PATH`.
 
+## Offline tour
+
+The small POSCAR files in `resources/examples/structures/` are idealized teaching
+structures. Keep examples free of personal data, licensed files and run outputs.
+If you change the examples, the shared inspector or input generation, rebuild
+the standalone demo from the repository root and check its downloads.
+
+```bash
+.venv/bin/python scripts/build_preview.py
+.venv/bin/python -m pytest -q tests/test_preview.py
+```
+
+Open `docs/preview.html` locally and compare all three examples. The preview
+uses the same inspector as the live workbench, with precomputed inputs and
+archives. Do not hand-edit the generated document.
+
 ## Pull requests
 
 A pull request should:
