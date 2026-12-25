@@ -751,11 +751,11 @@
                     <option value="molecule">Molecule / cluster</option>
                   </select>
                 </label>
-                <div class="full advanced-project-template">
+                <div class="advanced-project-template">
                   <details id="project-template-advanced">
-                    <summary>Expert: template source project</summary>
+                    <summary>Reuse project settings</summary>
                     <p class="small-label">
-                      This only provides a project skeleton. It is not your actual material choice.
+                      Choose a project to copy its settings and optionally replace its structure.
                     </p>
                     <label>
                       <span>Template Source Project</span>
@@ -770,27 +770,31 @@
                     <option value="cif">CIF</option>
                   </select>
                 </label>
-                <input id="new-project-file" type="file" accept=".cif,.vasp,.poscar,.txt,.cell" hidden>
-                <div id="new-project-dropzone" class="dropzone full">
-                  <strong>Drop a CIF or POSCAR file here</strong>
-                  <p>Or choose a local file, detect the format, and load it into the project wizard.</p>
+                <input id="new-project-file" type="file" hidden>
+                <div id="new-project-dropzone" class="dropzone">
+                  <strong>Drop a CIF or POSCAR here</strong>
                   <div class="editor-buttons">
-                    <button id="new-project-browse" type="button" class="ghost">Choose File</button>
-                    <button id="new-project-clear" type="button" class="ghost">Clear Imported Structure</button>
+                    <button id="new-project-browse" type="button" class="ghost">Choose file</button>
+                    <button id="new-project-clear" type="button" class="ghost">Clear</button>
                   </div>
+                  <p id="new-project-structure-hint" role="status">Files stay on this workspace.</p>
                 </div>
-                <p id="new-project-structure-hint" class="small-label full">No imported structure loaded yet. Import or paste a POSCAR/CIF for a new project, or choose an existing system to fork its settings.</p>
-                <label class="full">
-                  <span>Imported Structure</span>
-                  <textarea id="new-project-poscar" rows="14" placeholder="Paste POSCAR or CIF text here to replace the template structure."></textarea>
+                <label class="paste-structure">
+                  <span>Structure text</span>
+                  <textarea id="new-project-poscar" rows="6" spellcheck="false" placeholder="Paste a POSCAR or CIF here, or review the file you chose."></textarea>
                 </label>
-                <button id="create-project">Create Project</button>
               </div>
-              <p class="small-label" id="create-project-status">Create a new project from your structure. The material type sets initial defaults and can still be changed later in Setup.</p>
-              <div class="project-danger-row">
-                <button id="delete-project" type="button" class="ghost danger" disabled>Delete Selected Project</button>
-                <p class="small-label" id="delete-project-status">Select a project to enable deletion. Running projects cannot be deleted.</p>
+              <div class="create-row">
+                <button id="create-project" type="button">Create project</button>
+                <p class="small-label" role="status" id="create-project-status">The material type sets initial defaults. You can change them later in Setup.</p>
               </div>
+              <details class="project-management">
+                <summary>Manage selected project</summary>
+                <div class="project-danger-row">
+                  <button id="delete-project" type="button" class="ghost danger" disabled>Delete Selected Project</button>
+                  <p class="small-label" id="delete-project-status">Select a project to enable deletion. Running projects cannot be deleted.</p>
+                </div>
+              </details>
             </article>
 
             <article class="panel" data-complexity="advanced">

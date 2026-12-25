@@ -108,3 +108,36 @@ def test_export_refuses_linked_files(client, tmp_path):
     private.write_text("excluded")
     os.link(private, folder / "INCAR.scf")
     assert client.get("/api/systems/linked/inputs.zip").status_code == 400
+
+
+def test_import_cif_and_export_its_converted_poscar(client):
+    cif = """data_cubic
+_cell_length_a 3.905
+_cell_length_b 3.905
+_cell_length_c 3.905
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+_space_group_name_H-M_alt 'P 1'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+Sr1 Sr 0 0 0
+Ti1 Ti 0.5 0.5 0.5
+O1 O 0.5 0.5 0
+O2 O 0.5 0 0.5
+O3 O 0 0.5 0.5
+"""
+    response = client.post("/api/projects", json={
+        "name": "cif-oxide", "structure_format": "cif", "structure_content": cif,
+    })
+    assert response.status_code == 200
+    detail = response.json()
+    assert detail["composition_formula"] == "SrTiO3"
+    assert detail["summary"]["a_A"] == pytest.approx(3.905)
+    download = client.get("/api/systems/cif-oxide/inputs.zip")
+    with ZipFile(io.BytesIO(download.content)) as archive:
+        assert archive.read("POSCAR").decode() == detail["files"]["POSCAR"]

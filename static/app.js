@@ -4445,13 +4445,15 @@ function updateProjectWizardState() {
   const name = document.getElementById("new-project-name").value.trim();
   const structureText = document.getElementById("new-project-poscar").value.trim();
   const materialClass = document.getElementById("new-project-material-class").value;
+  const template = document.getElementById("new-project-template").value;
+  const hasSource = structureText || (template && template !== "__blank__");
   const step1 = document.getElementById("wizard-step-1");
   const step2 = document.getElementById("wizard-step-2");
   const step3 = document.getElementById("wizard-step-3");
 
   step1.className = `wizard-step ${name && materialClass ? "done" : "active"}`;
-  step2.className = `wizard-step ${structureText ? "done" : name && materialClass ? "active" : ""}`.trim();
-  step3.className = `wizard-step ${name ? "active" : ""}`.trim();
+  step2.className = `wizard-step ${hasSource ? "done" : name && materialClass ? "active" : ""}`.trim();
+  step3.className = `wizard-step ${name && hasSource ? "active" : ""}`.trim();
 }
 
 function loadImportedStructure(content, sourceName = "imported structure") {
@@ -4515,22 +4517,28 @@ function attachProjectImportHandlers() {
   });
   clear.addEventListener("click", () => {
     textarea.value = "";
+    document.getElementById("new-project-structure-format").value = "poscar";
+    document.getElementById("create-project-status").textContent = "Choose or paste a structure to continue.";
     document.getElementById("new-project-structure-hint").textContent =
-      "No imported structure loaded yet. Import or paste a POSCAR/CIF for a new project, or choose an existing system to fork its settings.";
+      "Files stay on this workspace.";
     updateProjectWizardState();
   });
-  textarea.addEventListener("input", updateProjectWizardState);
+  textarea.addEventListener("input", (event) => {
+    if (event.inputType === "insertFromPaste" && textarea.value.trim()) {
+      const format = detectStructureFormat("", textarea.value);
+      document.getElementById("new-project-structure-format").value = format;
+      document.getElementById("new-project-structure-hint").textContent = "Detected " + format.toUpperCase() + " in pasted text.";
+    }
+    updateProjectWizardState();
+  });
   document.getElementById("new-project-name").addEventListener("input", updateProjectWizardState);
   document.getElementById("new-project-template").addEventListener("change", updateProjectWizardState);
   document.getElementById("new-project-material-class").addEventListener("change", updateProjectWizardState);
-  document.getElementById("new-project-material-class").addEventListener("change", (e) => {
-    if (["slab", "2d"].includes(e.target.value)) {
-      alert("Note: For slab/2d environments, ensure sufficient vacuum in the POSCAR and consider enabling dipole corrections (LDIPOL=True) if polar.");
-    }
-  });
   document.getElementById("new-project-material-class").addEventListener("change", (event) => {
     document.getElementById("create-project-status").textContent =
-      MATERIAL_CLASS_HELP[event.target.value] || MATERIAL_CLASS_HELP.bulk;
+      ["slab", "2d"].includes(event.target.value)
+        ? "Check the vacuum direction and thickness. For a polar slab, review dipole corrections."
+        : MATERIAL_CLASS_HELP[event.target.value] || MATERIAL_CLASS_HELP.bulk;
   });
 }
 
@@ -4675,15 +4683,15 @@ async function createProject() {
   const creationMode = sourceSystem && sourceSystem !== "__blank__"
     ? "fork_settings"
     : "new_from_structure";
-  if (!name) {
-    alert("Enter a project name.");
-    return;
-  }
-  if (creationMode === "new_from_structure" && !String(structureContent || "").trim()) {
-    alert("Import or paste a POSCAR/CIF structure first.");
-    return;
-  }
   const status = document.getElementById("create-project-status");
+  const submit = document.getElementById("create-project");
+  if (!name || (creationMode === "new_from_structure" && !structureContent.trim())) {
+    status.classList.add("error");
+    status.textContent = !name ? "Enter a project name." : "Choose a file or paste a POSCAR or CIF first.";
+    document.getElementById(!name ? "new-project-name" : "new-project-poscar").focus();
+    return;
+  }
+  submit.disabled = true;
   status.classList.remove("error");
   status.textContent = creationMode === "new_from_structure"
     ? `Creating project ${name} as ${materialClass} from the imported structure...`
@@ -4704,18 +4712,23 @@ async function createProject() {
     });
     status.textContent = `Created project ${detail.name}. Initial defaults were seeded for ${materialClass}.`;
     document.getElementById("new-project-name").value = "";
+    document.getElementById("new-project-structure-format").value = "poscar";
+    state.systemsQuery = document.getElementById("systems-search").value = "";
     document.getElementById("new-project-template").value = "__blank__";
     document.getElementById("new-project-poscar").value = "";
     document.getElementById("new-project-structure-hint").textContent =
-      "No imported structure loaded yet. Import or paste a POSCAR/CIF for a new project, or choose an existing system to fork its settings.";
+      "Files stay on this workspace.";
     updateProjectWizardState();
     await refreshSystemsAndProfiles();
     await selectSystem(detail.name);
+    if (state.selectedSystem !== detail.name) throw new Error("Project created. Refresh the project list to open it.");
     switchView("workbench");
-    setFlowView("setup");
+    setFlowView("overview");
   } catch (error) {
     status.classList.add("error");
-    status.textContent = `Create project failed: ${error.message}`;
+    status.textContent = "Could not open project. " + error.message;
+  } finally {
+    submit.disabled = false;
   }
 }
 

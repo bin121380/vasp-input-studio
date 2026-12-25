@@ -1171,6 +1171,7 @@ button.advice-apply {
 
 .dropzone {
   display: grid;
+  align-content: center;
   gap: 0.45rem;
   padding: 1.5rem;
   border: 2px dashed var(--line-strong);
@@ -1197,8 +1198,19 @@ button.advice-apply {
   font-size: 0.84rem;
 }
 
+.dropzone .editor-buttons { justify-content: center; flex-direction: row; }
+.paste-structure textarea { min-height: 9rem; }
+.project-wizard-panel .form-grid { align-items: end; }
+.project-wizard-panel .dropzone { align-self: stretch; }
+.create-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
+.create-row p { flex: 1 1 270px; }
+.create-row p.error { color: #b21d2b; }
+.project-management { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.project-management summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+.no-projects .project-management { display: none; }
 .project-danger-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.85rem;
   margin-top: 1.25rem;
@@ -1459,6 +1471,10 @@ body.advanced-mode [data-complexity="beginner-only"] {
   .workspace-head h2 { font-size: 28px; }
   .editor-actions, .editor-buttons, .incar-form-actions { flex-direction: column; align-items: stretch; }
   .example-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .project-wizard-panel .wizard-strip { display: none; }
+  .project-wizard-panel .dropzone { padding: 16px; }
+  .project-wizard-panel .form-grid { gap: 12px; }
+  #create-project { width: 100%; }
   .example-card canvas { width: 34%; height: 145px; }
   button.example-card { display: flex; align-items: center; justify-content: flex-start; }
   .example-meta { padding: 12px; font-size: 14px; }
